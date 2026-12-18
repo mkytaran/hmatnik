@@ -1,0 +1,20 @@
+{
+  "id": "./kytarovy-hmatnik",
+  "name": "Hmatník klasické kytary",
+  "short_name": "Hmatník",
+  "description": "Přehledná vizualizace hmatníku klasické kytary s českými názvy přirozených tónů a interaktivní notovou osnovou.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8f6f2",
+  "theme_color": "#2c221e",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

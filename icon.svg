@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#2c221e"/>
+  <rect x="136" y="72" width="240" height="368" rx="20" fill="#4a3728"/>
+  <!-- Nultý pražec -->
+  <rect x="136" y="108" width="240" height="14" fill="#e8dfd1"/>
+  <!-- Pražce -->
+  <rect x="136" y="186" width="240" height="6" fill="#c9b9a6"/>
+  <rect x="136" y="264" width="240" height="6" fill="#c9b9a6"/>
+  <rect x="136" y="342" width="240" height="6" fill="#c9b9a6"/>
+  <!-- Struny -->
+  <line x1="168" y1="122" x2="168" y2="440" stroke="#e7dec8" stroke-width="8"/>
+  <line x1="204" y1="122" x2="204" y2="440" stroke="#e7dec8" stroke-width="6.5"/>
+  <line x1="240" y1="122" x2="240" y2="440" stroke="#e7dec8" stroke-width="5.5"/>
+  <line x1="276" y1="122" x2="276" y2="440" stroke="#e7dec8" stroke-width="4.5"/>
+  <line x1="312" y1="122" x2="312" y2="440" stroke="#e7dec8" stroke-width="3.5"/>
+  <line x1="348" y1="122" x2="348" y2="440" stroke="#e7dec8" stroke-width="2.5"/>
+  <!-- Barevné tóny -->
+  <circle cx="204" cy="228" r="24" fill="#e53935" stroke="#fff" stroke-width="4"/>
+  <circle cx="276" cy="150" r="24" fill="#43a047" stroke="#fff" stroke-width="4"/>
+  <circle cx="312" cy="306" r="24" fill="#1e88e5" stroke="#fff" stroke-width="4"/>
+</svg>

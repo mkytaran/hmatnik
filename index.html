@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#2c221e">
+    <meta name="description" content="Interaktivní vizualizace hmatníku klasické kytary s českými názvy přirozených tónů a notovou osnovou.">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Hmatník">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
+    <link rel="apple-touch-icon" href="./icon.svg">
+    <title>Hmatník klasické kytary – České názvy tónů</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f6f2;
+            color: #2c221e;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Plynulé posouvání na mobilu */
+        .fretboard-scroll {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scroll-snap-type: x proximity;
+        }
+
+        /* Přilepený levý sloupec se jmény strun */
+        .sticky-col {
+            position: sticky;
+            left: 0;
+            z-index: 20;
+            box-shadow: 2px 0 8px rgba(0, 0, 0, 0.12);
+        }
+
+        /* Vlastní tenký scrollbar */
+        .fretboard-scroll::-webkit-scrollbar {
+            height: 8px;
+        }
+        .fretboard-scroll::-webkit-scrollbar-track {
+            background: #e9e4dc;
+            border-radius: 999px;
+        }
+        .fretboard-scroll::-webkit-scrollbar-thumb {
+            background: #b8aa99;
+            border-radius: 999px;
+        }
+        .fretboard-scroll::-webkit-scrollbar-thumb:hover {
+            background: #9a8b79;
+        }
+
+        /* Styly pro tisk (PDF na šířku) */
+        @media print {
+            @page {
+                size: landscape;
+                margin: 10mm;
+            }
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-full {
+                max-width: 100% !important;
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+            }
+            .fretboard-scroll {
+                overflow: visible !important;
+            }
+            .sticky-col {
+                position: static !important;
+                box-shadow: none !important;
+            }
+        }
+
+        .note-pill {
+            transition: transform 0.15s ease, opacity 0.2s ease, box-shadow 0.15s ease;
+        }
+        .note-pill:hover {
+            transform: scale(1.1);
+            z-index: 15;
+        }
+        .note-pill.dimmed {
+            opacity: 0.18;
+            transform: scale(0.92);
+        }
+        .note-pill.active-ring {
+            box-shadow: 0 0 0 3px #2c221e, 0 4px 10px rgba(0,0,0,0.28);
+            transform: scale(1.15);
+            z-index: 25;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-2 sm:p-4 md:p-6">
+    <div class="max-w-7xl mx-auto space-y-4 print-full">
+
+        <!-- Hlavička -->
+        <header class="bg-white rounded-2xl shadow-sm border border-[#e6dfd5] p-4 sm:p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-[#2c221e] tracking-tight">
+                    Hmatník klasické kytary
+                </h1>
+                <p class="text-xs sm:text-sm text-[#6b5c52] mt-0.5">
+                    Přirozené tóny bez křížků a béček • české názvy (včetně <strong>H</strong>) • oktávy <strong>podle notového zápisu</strong>
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 no-print">
+                <button onclick="window.print()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#2c221e] text-white text-sm font-semibold hover:bg-[#43352f] active:scale-95 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                    </svg>
+                    Vytisknout / PDF
+                </button>
+            </div>
+        </header>
+
+        <!-- Ovládací panel -->
+        <section class="bg-white rounded-2xl shadow-sm border border-[#e6dfd5] p-3 sm:p-4 space-y-3 no-print">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start lg:items-center">
+                <!-- Barevný režim -->
+                <div class="lg:col-span-5 flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-[#8a7a6e] mr-1">Barvy:</span>
+                    <button data-color="note" class="color-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition">Podle tónů</button>
+                    <button data-color="octave" class="color-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition">Podle oktáv</button>
+                    <button data-color="bw" class="color-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition">Černobíle</button>
+                </div>
+
+                <!-- Rozsah pražců -->
+                <div class="lg:col-span-4 flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-[#8a7a6e] mr-1">Poloha:</span>
+                    <button data-fret="3" class="fret-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition">0–3</button>
+                    <button data-fret="5" class="fret-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition">0–5</button>
+                    <button data-fret="7" class="fret-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition">0–7</button>
+                    <button data-fret="12" class="fret-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition">0–12</button>
+                </div>
+
+                <!-- Přepínače -->
+                <div class="lg:col-span-3 flex flex-wrap items-center gap-3 lg:justify-end">
+                    <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[#4a3e37] cursor-pointer select-none">
+                        <input id="toggleOctaveIndex" type="checkbox" checked class="w-4 h-4 rounded border-gray-300 accent-[#2c221e]">
+                        Index oktávy
+                    </label>
+                    <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[#4a3e37] cursor-pointer select-none">
+                        <input id="toggleLightBoard" type="checkbox" class="w-4 h-4 rounded border-gray-300 accent-[#2c221e]">
+                        Světlý hmatník
+                    </label>
+                </div>
+            </div>
+
+            <!-- Orientace zobrazení a filtr jednotlivých tónů -->
+            <div class="pt-2 border-t border-[#f0ebe3] flex flex-wrap items-center gap-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-[#8a7a6e] mr-1">Zobrazení:</span>
+                <button data-orient="horizontal" class="orient-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border transition">↔ Na šířku</button>
+                <button data-orient="vertical" class="orient-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border transition">↕ Na výšku</button>
+
+                <span class="text-xs font-semibold uppercase tracking-wider text-[#8a7a6e] ml-2 mr-1">Zvýraznit tón:</span>
+                <div id="noteFilterBar" class="flex flex-wrap gap-2"></div>
+                <button id="clearSelectionBtn" class="ml-auto px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#f3eee7] text-[#5c4f46] hover:bg-[#e7dfd4] transition hidden">
+                    Zrušit výběr
+                </button>
+            </div>
+        </section>
+
+        <!-- Kontejner pro osnovu a hmatník (v režimu na výšku se na větších displejích řadí vedle sebe) -->
+        <div id="workspaceGrid" class="space-y-4">
+            <!-- Interaktivní notová osnova -->
+            <section id="staffSection" class="bg-white rounded-2xl shadow-sm border border-[#e6dfd5] p-3 sm:p-5 space-y-2">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm sm:text-base font-bold text-[#2c221e]">
+                            Notová osnova (houslový klíč – podle zápisu)
+                        </h2>
+                        <p id="staffStatus" class="text-xs sm:text-sm text-[#6b5c52]">
+                            Klikni na notu v osnově a na hmatníku se zvýrazní všechna místa, kde se hraje.
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2 no-print shrink-0">
+                        <button id="prevPitchBtn" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-[#dcd3c6] bg-[#faf8f4] hover:bg-[#efeae2] transition">
+                            ◄ O tón níž
+                        </button>
+                        <button id="nextPitchBtn" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-[#dcd3c6] bg-[#faf8f4] hover:bg-[#efeae2] transition">
+                            O tón výš ►
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Posuvný kontejner pro SVG notovou osnovu -->
+                <div class="fretboard-scroll pb-1">
+                    <div id="staffContainer" class="min-w-[460px] sm:min-w-[540px]"></div>
+                </div>
+                <p class="text-[11px] text-[#8a7a6e] sm:hidden no-print">
+                    ↔ Na užším displeji posuň osnovu prstem do stran.
+                </p>
+            </section>
+
+            <!-- Hmatník -->
+            <section id="fretboardSection" class="bg-white rounded-2xl shadow-sm border border-[#e6dfd5] p-3 sm:p-5 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-sm sm:text-base font-bold text-[#2c221e]">
+                        Hmatník (<span id="fretRangeLabel">0.–12. pražec</span>)
+                    </h2>
+                    <span id="swipeHint" class="text-[11px] text-[#8a7a6e] sm:hidden no-print">
+                        ↔ Posuň prstem do stran
+                    </span>
+                </div>
+
+                <div id="fretboardWrapper" class="fretboard-scroll rounded-xl border border-[#dfd6c9] pb-2">
+                    <div id="fretboard"></div>
+                </div>
+
+                <!-- Legenda -->
+                <div id="legendBar" class="pt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#5e5047]"></div>
+            </section>
+        </div>
+
+    </div>
+
+    <script>
+        // --- KONSTANTY ---
+        // Přirozené tóny v českém značení (bez křížků a béček)
+        const NATURAL_NOTES = ['C', 'D', 'E', 'F', 'G', 'A', 'H'];
+
+        // Mapování půltónů v rámci oktávy (0 = C ... 11 = H) na přirozené tóny
+        const SEMITONE_TO_NATURAL = {
+            0: 'C',
+            2: 'D',
+            4: 'E',
+            5: 'F',
+            7: 'G',
+            9: 'A',
+            11: 'H'
+        };
+
+        // Prázdné struny klasické kytary podle NOTOVÉHO ZÁPISU v houslovém klíči
+        // midi je použito pouze jako lineární výška tónu (zapsané c1 = 60)
+        const STRINGS = [
+            { num: 1, label: 'e²', openMidi: 76, thickness: 1.5 }, // 1. struna (nejtenčí)
+            { num: 2, label: 'h¹', openMidi: 71, thickness: 2.0 },
+            { num: 3, label: 'g¹', openMidi: 67, thickness: 2.5 },
+            { num: 4, label: 'd¹', openMidi: 62, thickness: 3.1 },
+            { num: 5, label: 'a',  openMidi: 57, thickness: 3.7 },
+            { num: 6, label: 'e',  openMidi: 52, thickness: 4.4 }  // 6. struna (nejtlustší)
+        ];
+
+        // Zvýrazněné polohy (bez 3. a 9. pražce)
+        const SINGLE_DOT_FRETS = [5, 7];
+        const DOUBLE_DOT_FRETS = [12];
+
+        // Barvy podle názvu tónu
+        const NOTE_COLORS = {
+            'C': { bg: '#E53935', border: '#B71C1C', text: '#FFFFFF' },
+            'D': { bg: '#FB8C00', border: '#E65100', text: '#FFFFFF' },
+            'E': { bg: '#FDD835', border: '#F57F17', text: '#2C221E' },
+            'F': { bg: '#43A047', border: '#1B5E20', text: '#FFFFFF' },
+            'G': { bg: '#1E88E5', border: '#0D47A1', text: '#FFFFFF' },
+            'A': { bg: '#5E35B1', border: '#311B92', text: '#FFFFFF' },
+            'H': { bg: '#EC407A', border: '#880E4F', text: '#FFFFFF' }
+        };
+
+        // Barevné rozlišení oktáv podle NOTOVÉHO ZÁPISU (malá = 3, jednočárkovaná = 4, dvoučárkovaná = 5, tříčárkovaná = 6)
+        const OCTAVE_CONFIG = {
+            3: { name: 'malá (e–h)',            bg: '#00897B', border: '#004D40', text: '#FFFFFF' },
+            4: { name: 'jednočárkovaná (c¹–h¹)', bg: '#1E88E5', border: '#0D47A1', text: '#FFFFFF' },
+            5: { name: 'dvoučárkovaná (c²–h²)',  bg: '#FB8C00', border: '#E65100', text: '#FFFFFF' },
+            6: { name: 'tříčárkovaná (c³–e³)',   bg: '#8E24AA', border: '#4A148C', text: '#FFFFFF' }
+        };
+
+        // Diatonický index pro vykreslování v notové osnově (e¹ = spodní linka = 30)
+        const DIATONIC_OFFSET = { 'C': 0, 'D': 1, 'E': 2, 'F': 3, 'G': 4, 'A': 5, 'H': 6 };
+
+        // --- STAV APLIKACE ---
+        let state = {
+            colorMode: 'note',        // 'note' | 'octave' | 'bw'
+            orientation: 'horizontal', // 'horizontal' | 'vertical'
+            maxFret: 12,              // 3 | 5 | 7 | 12
+            showOctaveIndex: true,
+            lightBoard: false,
+            selectedNote: null,       // 'C'..'H' (zvýrazní všechny tóny daného jména)
+            selectedMidi: null        // konkrétní zapsaný tón (např. 64 = e¹)
+        };
+
+        // --- POMOCNÉ FUNKCE ---
+        function getNoteInfo(midi) {
+            const semitone = ((midi % 12) + 12) % 12;
+            const note = SEMITONE_TO_NATURAL[semitone];
+            if (!note) return null; // Přeskočit tóny s křížky/béčky
+            const octave = Math.floor(midi / 12) - 1; // c1 (60) => octave 4
+            const diatonic = octave * 7 + DIATONIC_OFFSET[note];
+            return { midi, note, octave, diatonic, label: formatNoteLabel(note, octave, true) };
+        }
+
+        function formatNoteLabel(note, octave, withIndex) {
+            if (!withIndex) return note;
+            if (octave <= 3) return note.toLowerCase();
+            if (octave === 4) return note.toLowerCase() + '¹';
+            if (octave === 5) return note.toLowerCase() + '²';
+            return note.toLowerCase() + '³';
+        }
+
+        function getNoteColors(noteInfo) {
+            if (state.colorMode === 'bw') {
+                return { bg: '#FFFFFF', border: '#2C221E', text: '#2C221E' };
+            }
+            if (state.colorMode === 'octave') {
+                return OCTAVE_CONFIG[noteInfo.octave] || OCTAVE_CONFIG[4];
+            }
+            return NOTE_COLORS[noteInfo.note];
+        }
+
+        // Všechny přirozené noty v rozsahu aktuálně zobrazené polohy
+        function getAvailablePitches() {
+            const minMidi = 52; // 6. struna prázdná (e)
+            const maxMidi = 76 + state.maxFret; // 1. struna + max pražec
+            const pitches = [];
+            for (let m = minMidi; m <= maxMidi; m++) {
+                const info = getNoteInfo(m);
+                if (info) pitches.push(info);
+            }
+            return pitches;
+        }
+
+        // Najde všechny pozice (struna, pražec) pro konkrétní zapsané midi
+        function findPositionsForMidi(targetMidi) {
+            const positions = [];
+            STRINGS.forEach(s => {
+                const fret = targetMidi - s.openMidi;
+                if (fret >= 0 && fret <= state.maxFret) {
+                    positions.push({ stringNum: s.num, stringLabel: s.label, fret });
+                }
+            });
+            return positions;
+        }
+
+        // --- VYKRESLENÍ FILTRU TÓNŮ ---
+        function renderNoteFilterBar() {
+            const bar = document.getElementById('noteFilterBar');
+            bar.innerHTML = '';
+
+            NATURAL_NOTES.forEach(note => {
+                const isActive = state.selectedNote === note && state.selectedMidi === null;
+                const colors = NOTE_COLORS[note];
+                const btn = document.createElement('button');
+                btn.textContent = note;
+                btn.className = 'w-10 h-10 sm:w-9 sm:h-9 rounded-xl font-bold text-sm border transition active:scale-95';
+                if (isActive) {
+                    btn.style.backgroundColor = colors.bg;
+                    btn.style.borderColor = colors.border;
+                    btn.style.color = colors.text;
+                    btn.style.boxShadow = '0 0 0 2px #2c221e';
+                } else {
+                    btn.style.backgroundColor = '#faf8f4';
+                    btn.style.borderColor = '#dcd3c6';
+                    btn.style.color = '#2c221e';
+                }
+                btn.addEventListener('click', () => {
+                    state.selectedMidi = null;
+                    state.selectedNote = (state.selectedNote === note) ? null : note;
+                    renderAll();
+                });
+                bar.appendChild(btn);
+            });
+
+            const clearBtn = document.getElementById('clearSelectionBtn');
+            if (state.selectedNote !== null || state.selectedMidi !== null) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+        }
+
+        // --- VYKRESLENÍ NOTOVÉ OSNOVY (SVG) ---
+        function renderStaff() {
+            const container = document.getElementById('staffContainer');
+            const status = document.getElementById('staffStatus');
+            const pitches = getAvailablePitches();
+
+            const stepY = 7;          // Půl mezery mezi linkami
+            const bottomLineY = 128;  // y pro e¹ (spodní linka osnovy, diatonic = 30)
+            const refDiatonic = 30;   // 4 * 7 + 2 (E = 2)
+
+            const startX = 68;
+            const spacingX = pitches.length > 16 ? 38 : (pitches.length > 12 ? 44 : 52);
+            const width = Math.max(540, startX + pitches.length * spacingX + 30);
+            const height = 225;
+
+            let svg = `<svg viewBox="0 0 ${width} ${height}" width="100%" class="block select-none" style="max-width:${width}px;">`;
+
+            // Zvýrazňovací sloupečky pod aktivními notami (vykresleny POD linkami osnovy)
+            pitches.forEach((p, idx) => {
+                const isActive = state.selectedMidi === p.midi;
+                const isNoteFiltered = state.selectedMidi === null && state.selectedNote === p.note;
+                if (isActive || isNoteFiltered) {
+                    const x = startX + idx * spacingX + spacingX / 2;
+                    svg += `<rect x="${x - 16}" y="12" width="32" height="${height - 24}" rx="10" fill="${isActive ? '#efe5d6' : '#f5efe6'}" opacity="${isActive ? '0.65' : '0.45'}"/>`;
+                }
+            });
+
+            // 5 linek osnovy (e¹, g¹, h¹, d², f²)
+            for (let i = 0; i < 5; i++) {
+                const y = bottomLineY - i * (stepY * 2);
+                svg += `<line x1="12" y1="${y}" x2="${width - 14}" y2="${y}" stroke="#6b5c52" stroke-width="1.3"/>`;
+            }
+
+            // Houslový klíč (Unicode)
+            svg += `<text x="16" y="${bottomLineY - 2}" font-size="68" fill="#2C221E" font-family="serif">𝄞</text>`;
+
+            // Jednotlivé noty
+            pitches.forEach((p, idx) => {
+                const x = startX + idx * spacingX + spacingX / 2;
+                const y = bottomLineY - (p.diatonic - refDiatonic) * stepY;
+
+                const isActive = state.selectedMidi === p.midi;
+                const isNoteFiltered = state.selectedMidi === null && state.selectedNote === p.note;
+                const colors = getNoteColors(p);
+
+                svg += `<g class="staff-note cursor-pointer" data-midi="${p.midi}" data-note="${p.note}">`;
+
+                // Neviditelná větší klikací plocha pro mobil
+                svg += `<rect x="${x - spacingX / 2}" y="8" width="${spacingX}" height="${height - 16}" fill="transparent"/>`;
+
+                // Pomocné linky POD osnovou (c¹ = 28, a = 26, f = 24, d = 22)
+                for (let d = refDiatonic - 2; d >= p.diatonic; d -= 2) {
+                    const ly = bottomLineY - (d - refDiatonic) * stepY;
+                    svg += `<line x1="${x - 13}" y1="${ly}" x2="${x + 13}" y2="${ly}" stroke="#5c4f46" stroke-width="1.4"/>`;
+                }
+
+                // Pomocné linky NAD osnovou (a² = 40, c³ = 42, e³ = 44)
+                for (let d = refDiatonic + 10; d <= p.diatonic; d += 2) {
+                    const ly = bottomLineY - (d - refDiatonic) * stepY;
+                    svg += `<line x1="${x - 13}" y1="${ly}" x2="${x + 13}" y2="${ly}" stroke="#5c4f46" stroke-width="1.4"/>`;
+                }
+
+                // Nožička noty (směr podle výšky vzhledem k prostřední lince h¹ = 34)
+                const stemUp = p.diatonic < 34;
+                const stemX = stemUp ? x + 6.5 : x - 6.5;
+                const stemY2 = stemUp ? y - 34 : y + 34;
+                const stemColor = isActive ? colors.border : (isNoteFiltered ? colors.border : '#2C221E');
+                svg += `<line x1="${stemX}" y1="${y}" x2="${stemX}" y2="${stemY2}" stroke="${stemColor}" stroke-width="${isActive ? '2.2' : '1.5'}"/>`;
+
+                // Hlavička noty (vyplněná)
+                const fill = isActive ? colors.bg : (isNoteFiltered ? colors.bg : '#2C221E');
+                const stroke = isActive ? colors.border : (isNoteFiltered ? colors.border : '#2C221E');
+                const rx = isActive ? 8.8 : 7;
+                const ry = isActive ? 6.2 : 5;
+                svg += `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(-18 ${x} ${y})" fill="${fill}" stroke="${stroke}" stroke-width="${isActive ? '2.2' : '1.4'}"/>`;
+
+                // Popisek tónu pod osnovou
+                const labelY = height - 16;
+                svg += `<text x="${x}" y="${labelY}" text-anchor="middle" font-size="${isActive ? '12.5' : '11'}" font-weight="${isActive || isNoteFiltered ? '800' : '600'}" fill="${isActive ? '#2C221E' : '#6b5c52'}">${p.label}</text>`;
+
+                svg += `</g>`;
+            });
+
+            svg += `</svg>`;
+            container.innerHTML = svg;
+
+            // Události kliknutí na noty v osnově
+            container.querySelectorAll('.staff-note').forEach(el => {
+                el.addEventListener('click', () => {
+                    const midi = parseInt(el.dataset.midi, 10);
+                    state.selectedNote = null;
+                    state.selectedMidi = (state.selectedMidi === midi) ? null : midi;
+                    renderAll();
+                });
+            });
+
+            // Aktualizace stavového textu nad osnovou
+            if (state.selectedMidi !== null) {
+                const info = getNoteInfo(state.selectedMidi);
+                const positions = findPositionsForMidi(state.selectedMidi);
+                const posText = positions.length
+                    ? positions.map(pos => `<strong>${pos.stringNum}. struna (${pos.stringLabel}) – ${pos.fret === 0 ? 'prázdná' : pos.fret + '. pražec'}</strong>`).join(', ')
+                    : 'mimo zvolenou polohu';
+                status.innerHTML = `Vybraná nota: <strong class="text-[#2c221e]">${info.label}</strong> • Hraje se: ${posText}`;
+            } else if (state.selectedNote !== null) {
+                status.innerHTML = `Zvýrazněny všechny tóny <strong>${state.selectedNote}</strong> v rozsahu 0.–${state.maxFret}. pražec.`;
+            } else {
+                const first = pitches[0];
+                const last = pitches[pitches.length - 1];
+                status.innerHTML = `Rozsah pro polohu 0.–${state.maxFret}. pražec: <strong>${first.label} – ${last.label}</strong>. Klikni na notu v osnově a zobrazí se na hmatníku.`;
+            }
+        }
+
+        // --- VYKRESLENÍ HMATNÍKU ---
+        function renderFretboard() {
+            if (state.orientation === 'vertical') {
+                renderVerticalFretboard();
+                return;
+            }
+            const container = document.getElementById('fretboard');
+            document.getElementById('fretRangeLabel').textContent = `0.–${state.maxFret}. pražec`;
+            document.getElementById('swipeHint').classList.remove('hidden');
+
+            const boardBg = state.lightBoard ? '#EFE5D5' : '#4A3728';
+            const fretWireColor = state.lightBoard ? '#9C8F7E' : '#C9B9A6';
+            const stringColor = state.lightBoard ? '#6E5F52' : '#E7DEC8';
+            const dotColor = state.lightBoard ? '#9B8973' : '#EFE7D8';
+
+            // Šířky políček
+            const fretWidths = [56]; // 0. pražec (prázdná struna)
+            for (let f = 1; f <= state.maxFret; f++) {
+                fretWidths.push(Math.max(54, 72 - f * 1.4));
+            }
+            const totalCols = state.maxFret + 1;
+
+            let html = `<div class="inline-block min-w-full">`;
+
+            // Horní řádek: Čísla pražců
+            html += `<div class="flex items-center bg-[#f6f2eb] border-b border-[#dfd6c9]">`;
+            html += `<div class="sticky-col w-16 shrink-0 bg-[#f6f2eb] text-center py-2 text-[11px] font-bold text-[#6b5c52] border-r border-[#dfd6c9]">Struna</div>`;
+            for (let f = 0; f < totalCols; f++) {
+                const isMarked = SINGLE_DOT_FRETS.includes(f) || DOUBLE_DOT_FRETS.includes(f);
+                html += `<div style="width:${fretWidths[f]}px" class="shrink-0 text-center py-2 text-xs ${isMarked ? 'font-extrabold text-[#2c221e]' : 'font-medium text-[#7b6c61]'}">${f === 0 ? '0' : f}</div>`;
+            }
+            html += `</div>`;
+
+            // Hlavní plocha hmatníku se strunami
+            html += `<div class="relative" style="background-color:${boardBg};">`;
+
+            STRINGS.forEach((s, sIdx) => {
+                html += `<div class="flex items-center relative h-12 sm:h-11">`;
+
+                // Levý přilepený sloupec s názvem struny
+                html += `
+                    <div class="sticky-col w-16 shrink-0 h-full flex items-center justify-center bg-[#faf8f4] border-r-4 border-[#2c221e] text-xs sm:text-sm font-bold text-[#2c221e]">
+                        <span class="text-[11px] text-[#8a7a6e] mr-1">${s.num}.</span>${s.label}
+                    </div>
+                `;
+
+                // Vodorovná linka struny (začíná až za nultým pražcem)
+                html += `<div class="absolute right-0 pointer-events-none" style="left:${64 + fretWidths[0]}px; top:50%; transform:translateY(-50%); height:${s.thickness}px; background-color:${stringColor}; opacity:0.88;"></div>`;
+
+                // Jednotlivé pražce
+                for (let f = 0; f < totalCols; f++) {
+                    const midi = s.openMidi + f;
+                    const info = getNoteInfo(midi);
+                    const isNut = f === 0;
+
+                    html += `<div style="width:${fretWidths[f]}px; ${isNut ? 'background:rgba(255,255,255,0.08); border-right:4px solid #e8dfd1;' : `border-right:2px solid ${fretWireColor};`}" class="shrink-0 h-full relative flex items-center justify-center">`;
+
+                    // Orientační tečky (pouze 5., 7. a 12. pražec)
+                    if (sIdx === 2 && SINGLE_DOT_FRETS.includes(f)) {
+                        html += `<div class="w-3 h-3 rounded-full pointer-events-none absolute -bottom-1.5 opacity-60" style="background:${dotColor};"></div>`;
+                    }
+                    if (DOUBLE_DOT_FRETS.includes(f) && (sIdx === 1 || sIdx === 3)) {
+                        html += `<div class="w-3 h-3 rounded-full pointer-events-none absolute -bottom-1.5 opacity-60" style="background:${dotColor};"></div>`;
+                    }
+
+                    // Přirozený tón (tlačítko)
+                    if (info) {
+                        const colors = getNoteColors(info);
+                        const isExactMatch = state.selectedMidi === midi;
+                        const isNoteMatch = state.selectedMidi === null && state.selectedNote === info.note;
+                        const hasAnyFilter = state.selectedMidi !== null || state.selectedNote !== null;
+                        const isDimmed = hasAnyFilter && !isExactMatch && !isNoteMatch;
+
+                        const label = state.showOctaveIndex ? info.label : info.note;
+                        const pillClasses = `note-pill relative z-10 w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs cursor-pointer border-2 shadow-sm select-none ${isDimmed ? 'dimmed' : ''} ${isExactMatch ? 'active-ring' : ''}`;
+
+                        html += `
+                            <button type="button"
+                                data-midi="${midi}"
+                                class="${pillClasses}"
+                                style="background-color:${colors.bg}; border-color:${colors.border}; color:${colors.text};"
+                                title="${s.num}. struna (${s.label}), ${f === 0 ? 'prázdná' : f + '. pražec'} – ${info.label}">
+                                ${label}
+                            </button>
+                        `;
+                    }
+                    html += `</div>`;
+                }
+                html += `</div>`;
+            });
+
+            html += `</div></div>`;
+            container.innerHTML = html;
+
+            // Kliknutí na tón na hmatníku → vybere tón v notové osnově
+            container.querySelectorAll('.note-pill').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const midi = parseInt(btn.dataset.midi, 10);
+                    state.selectedNote = null;
+                    state.selectedMidi = (state.selectedMidi === midi) ? null : midi;
+                    renderAll();
+                });
+            });
+        }
+
+        // --- VYKRESLENÍ HMATNÍKU NA VÝŠKU ---
+        function renderVerticalFretboard() {
+            const container = document.getElementById('fretboard');
+            document.getElementById('fretRangeLabel').textContent = `0.–${state.maxFret}. pražec`;
+            document.getElementById('swipeHint').classList.add('hidden');
+
+            const boardBg = state.lightBoard ? '#EFE5D5' : '#4A3728';
+            const fretWireColor = state.lightBoard ? '#9C8F7E' : '#C9B9A6';
+            const stringColor = state.lightBoard ? '#6E5F52' : '#E7DEC8';
+            const dotColor = state.lightBoard ? '#9B8973' : '#EFE7D8';
+
+            // Struny zleva doprava: 6. (nejtlustší e) -> 1. (nejtenčí e²)
+            const verticalStrings = [...STRINGS].reverse();
+
+            let html = `<div class="w-full max-w-[340px] mx-auto">`;
+
+            // Horní hlavička se jmény strun
+            html += `<div class="flex items-center bg-[#f6f2eb] border-b border-[#dfd6c9] sticky top-0 z-20">`;
+            html += `<div class="w-11 shrink-0 text-center py-2 text-[11px] font-bold text-[#6b5c52] border-r border-[#dfd6c9]">Pr.</div>`;
+            html += `<div class="flex-1 grid grid-cols-6">`;
+            verticalStrings.forEach(s => {
+                html += `<div class="text-center py-2 text-xs font-bold text-[#2c221e]">
+                    <span class="text-[10px] text-[#8a7a6e] block leading-none">${s.num}.</span>${s.label}
+                </div>`;
+            });
+            html += `</div></div>`;
+
+            // Plocha hmatníku (řádky = pražce)
+            html += `<div class="relative" style="background-color:${boardBg};">`;
+
+            for (let f = 0; f <= state.maxFret; f++) {
+                const isNut = f === 0;
+                const isMarked = SINGLE_DOT_FRETS.includes(f) || DOUBLE_DOT_FRETS.includes(f);
+                const rowHeight = isNut ? 'h-12' : 'h-14 sm:h-12';
+
+                html += `<div class="flex items-stretch relative ${rowHeight}" style="${isNut ? 'background:rgba(255,255,255,0.08); border-bottom:4px solid #e8dfd1;' : `border-bottom:2px solid ${fretWireColor};`}">`;
+
+                // Levý sloupec s číslem pražce
+                html += `<div class="w-11 shrink-0 flex items-center justify-center bg-[#faf8f4] border-r-2 border-[#dfd6c9] text-xs ${isMarked ? 'font-extrabold text-[#2c221e]' : 'font-medium text-[#7b6c61]'}">${f === 0 ? '0' : f}</div>`;
+
+                // 6 strun v daném pražci
+                html += `<div class="flex-1 grid grid-cols-6 relative">`;
+
+                // Orientační tečky uprostřed pražce (pouze 5., 7. a 12. pražec)
+                if (SINGLE_DOT_FRETS.includes(f)) {
+                    html += `<div class="w-3 h-3 rounded-full pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-50" style="background:${dotColor};"></div>`;
+                }
+                if (DOUBLE_DOT_FRETS.includes(f)) {
+                    html += `<div class="w-3 h-3 rounded-full pointer-events-none absolute left-1/3 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-50" style="background:${dotColor};"></div>`;
+                    html += `<div class="w-3 h-3 rounded-full pointer-events-none absolute left-2/3 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-50" style="background:${dotColor};"></div>`;
+                }
+
+                verticalStrings.forEach(s => {
+                    const midi = s.openMidi + f;
+                    const info = getNoteInfo(midi);
+
+                    html += `<div class="relative flex items-center justify-center">`;
+
+                    // Svislá linka struny (začíná až pod nultým pražcem)
+                    if (!isNut) {
+                        html += `<div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 pointer-events-none" style="width:${s.thickness}px; background-color:${stringColor}; opacity:0.88;"></div>`;
+                    }
+
+                    // Přirozený tón (tlačítko)
+                    if (info) {
+                        const colors = getNoteColors(info);
+                        const isExactMatch = state.selectedMidi === midi;
+                        const isNoteMatch = state.selectedMidi === null && state.selectedNote === info.note;
+                        const hasAnyFilter = state.selectedMidi !== null || state.selectedNote !== null;
+                        const isDimmed = hasAnyFilter && !isExactMatch && !isNoteMatch;
+
+                        const label = state.showOctaveIndex ? info.label : info.note;
+                        const pillClasses = `note-pill relative z-10 w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs cursor-pointer border-2 shadow-sm select-none ${isDimmed ? 'dimmed' : ''} ${isExactMatch ? 'active-ring' : ''}`;
+
+                        html += `
+                            <button type="button"
+                                data-midi="${midi}"
+                                class="${pillClasses}"
+                                style="background-color:${colors.bg}; border-color:${colors.border}; color:${colors.text};"
+                                title="${s.num}. struna (${s.label}), ${f === 0 ? 'prázdná' : f + '. pražec'} – ${info.label}">
+                                ${label}
+                            </button>
+                        `;
+                    }
+
+                    html += `</div>`;
+                });
+
+                html += `</div></div>`;
+            }
+
+            html += `</div></div>`;
+            container.innerHTML = html;
+
+            // Kliknutí na tón na svislém hmatníku → vybere tón v notové osnově
+            container.querySelectorAll('.note-pill').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const midi = parseInt(btn.dataset.midi, 10);
+                    state.selectedNote = null;
+                    state.selectedMidi = (state.selectedMidi === midi) ? null : midi;
+                    renderAll();
+                });
+            });
+        }
+
+        // --- VYKRESLENÍ LEGENDY ---
+        function renderLegend() {
+            const legend = document.getElementById('legendBar');
+            if (!legend) return;
+
+            if (state.colorMode === 'octave') {
+                legend.innerHTML = `<span class="font-semibold text-[#2c221e]">Oktávy (podle zápisu):</span>` +
+                    Object.values(OCTAVE_CONFIG).map(o => `
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full border" style="background:${o.bg}; border-color:${o.border};"></span>
+                            ${o.name}
+                        </span>
+                    `).join('');
+            } else if (state.colorMode === 'bw') {
+                legend.innerHTML = `<span>Černobílý režim (vhodný pro úsporný tisk). Oktávy jsou uvedeny podle kytarového notového zápisu.</span>`;
+            } else {
+                legend.innerHTML = `<span class="font-semibold text-[#2c221e]">Barvy tónů:</span>` +
+                    NATURAL_NOTES.map(n => `
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full border" style="background:${NOTE_COLORS[n].bg}; border-color:${NOTE_COLORS[n].border};"></span>
+                            ${n}
+                        </span>
+                    `).join('');
+            }
+        }
+
+        // --- HLAVNÍ VYKRESLOVACÍ FUNKCE ---
+        function renderAll() {
+            updateControlButtons();
+            renderNoteFilterBar();
+            renderStaff();
+            renderFretboard();
+            renderLegend();
+        }
+
+        // --- AKTUALIZACE AKTIVNÍCH TLAČÍTEK ---
+        function updateControlButtons() {
+            document.querySelectorAll('.color-btn').forEach(btn => {
+                const active = btn.dataset.color === state.colorMode;
+                btn.className = `color-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition ${
+                    active ? 'bg-[#2c221e] text-white border-[#2c221e]' : 'bg-[#faf8f4] text-[#4a3e37] border-[#dcd3c6] hover:bg-[#efeae2]'
+                }`;
+            });
+            document.querySelectorAll('.fret-btn').forEach(btn => {
+                const active = parseInt(btn.dataset.fret, 10) === state.maxFret;
+                btn.className = `fret-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition ${
+                    active ? 'bg-[#2c221e] text-white border-[#2c221e]' : 'bg-[#faf8f4] text-[#4a3e37] border-[#dcd3c6] hover:bg-[#efeae2]'
+                }`;
+            });
+            document.querySelectorAll('.orient-btn').forEach(btn => {
+                const active = btn.dataset.orient === state.orientation;
+                btn.className = `orient-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border transition ${
+                    active ? 'bg-[#2c221e] text-white border-[#2c221e]' : 'bg-[#faf8f4] text-[#4a3e37] border-[#dcd3c6] hover:bg-[#efeae2]'
+                }`;
+            });
+
+            // Přepnutí rozvržení pracovní plochy (v režimu na výšku vedle sebe na větších displejích)
+            const grid = document.getElementById('workspaceGrid');
+            const staffSec = document.getElementById('staffSection');
+            const fretSec = document.getElementById('fretboardSection');
+            const fretWrap = document.getElementById('fretboardWrapper');
+            if (state.orientation === 'vertical') {
+                grid.className = 'grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-start';
+                staffSec.className = 'sticky top-1 z-30 lg:static lg:col-span-7 xl:col-span-8 bg-white/95 backdrop-blur-sm rounded-2xl shadow-md lg:shadow-sm border border-[#e6dfd5] p-2.5 sm:p-5 space-y-1.5 sm:space-y-2 lg:sticky lg:top-4';
+                fretSec.className = 'lg:col-span-5 xl:col-span-4 bg-white rounded-2xl shadow-sm border border-[#e6dfd5] p-2.5 sm:p-5 space-y-2';
+                fretWrap.className = 'fretboard-scroll rounded-xl border border-[#dfd6c9] max-w-[344px] mx-auto';
+            } else {
+                grid.className = 'space-y-4';
+                staffSec.className = 'bg-white rounded-2xl shadow-sm border border-[#e6dfd5] p-3 sm:p-5 space-y-2';
+                fretSec.className = 'bg-white rounded-2xl shadow-sm border border-[#e6dfd5] p-3 sm:p-5 space-y-2';
+                fretWrap.className = 'fretboard-scroll rounded-xl border border-[#dfd6c9] pb-2';
+            }
+        }
+
+        // --- PŘIPOJENÍ UDÁLOSTÍ ---
+        document.querySelectorAll('.color-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.colorMode = btn.dataset.color;
+                renderAll();
+            });
+        });
+
+        document.querySelectorAll('.fret-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.maxFret = parseInt(btn.dataset.fret, 10);
+                // Pokud byl vybrán tón mimo novou polohu, zrušit výběr
+                if (state.selectedMidi !== null && findPositionsForMidi(state.selectedMidi).length === 0) {
+                    state.selectedMidi = null;
+                }
+                renderAll();
+            });
+        });
+
+        document.querySelectorAll('.orient-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.orientation = btn.dataset.orient;
+                renderAll();
+            });
+        });
+
+        document.getElementById('toggleLightBoard').addEventListener('change', (e) => {
+            state.lightBoard = e.target.checked;
+            renderFretboard();
+        });
+
+        document.getElementById('toggleOctaveIndex').addEventListener('change', (e) => {
+            state.showOctaveIndex = e.target.checked;
+            renderFretboard();
+        });
+
+        document.getElementById('clearSelectionBtn').addEventListener('click', () => {
+            state.selectedNote = null;
+            state.selectedMidi = null;
+            renderAll();
+        });
+
+        document.getElementById('prevPitchBtn').addEventListener('click', () => {
+            const pitches = getAvailablePitches();
+            state.selectedNote = null;
+            if (state.selectedMidi === null) {
+                state.selectedMidi = pitches[pitches.length - 1].midi;
+            } else {
+                const idx = pitches.findIndex(p => p.midi === state.selectedMidi);
+                state.selectedMidi = pitches[Math.max(0, idx - 1)].midi;
+            }
+            renderAll();
+        });
+
+        document.getElementById('nextPitchBtn').addEventListener('click', () => {
+            const pitches = getAvailablePitches();
+            state.selectedNote = null;
+            if (state.selectedMidi === null) {
+                state.selectedMidi = pitches[0].midi;
+            } else {
+                const idx = pitches.findIndex(p => p.midi === state.selectedMidi);
+                state.selectedMidi = pitches[Math.min(pitches.length - 1, idx + 1)].midi;
+            }
+            renderAll();
+        });
+
+        // Spuštění
+        renderAll();
+
+        // Registrace Service Workeru pro PWA (offline režim)
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(err => {
+                    console.warn('Service Worker se nepodařilo zaregistrovat:', err);
+                });
+            });
+        }
+    </script>
+</body>
+</html>
