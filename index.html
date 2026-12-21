@@ -16,15 +16,9 @@
     <style>
         /* Plynulé posouvání na mobilu */
         .fretboard-scroll {
-        // Vizuální styl struny (světlejší vinutá stříbrná basová vs. matnější průsvitný nylonový monofilament)
-        function getStringStyle(s, isVertical) {
-            const angle = isVertical ? '0deg' : '90deg';
-            if (s.wound) {
-                return `background: repeating-linear-gradient(${angle}, #f4f6f8 0px, #c6ccd2 1.5px, #ffffff 2.5px, #a3aab2 3.5px); box-shadow: 0 1px 2px rgba(0,0,0,0.38);`;
-            }
-            // Matnější průsvitný nylonový monofilament
-            const gradAngle = isVertical ? '90deg' : '180deg';
-            return `background: linear-gradient(${gradAngle}, rgba(235,238,242,0.22) 0%, rgba(240,242,245,0.58) 48%, rgba(210,215,222,0.28) 100%); box-shadow: 0 0.5px 1px rgba(0,0,0,0.22);`;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
         }
 
         /* Přilepený levý sloupec se jmény strun */
@@ -97,7 +91,7 @@
         }
     </style>
 </head>
-<body class="min-h-screen p-2 sm:p-4 md:p-6">
+<body class="min-h-screen p-2 sm:p-4 md:p-6 overflow-x-hidden">
     <div class="max-w-7xl mx-auto space-y-4 print-full">
 
         <!-- Hlavička -->
@@ -781,7 +775,7 @@
                 grid.className = 'space-y-4';
                 staffSec.className = 'bg-white rounded-2xl shadow-sm border border-[#e6dfd5] p-3 sm:p-5 space-y-2';
                 fretSec.className = 'bg-white rounded-2xl shadow-sm border border-[#e6dfd5] p-3 sm:p-5 space-y-2';
-                fretWrap.className = 'fretboard-scroll rounded-xl border border-[#dfd6c9] overflow-hidden';
+                fretWrap.className = 'fretboard-scroll rounded-xl border border-[#dfd6c9]';
             }
         }
 
