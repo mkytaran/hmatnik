@@ -287,12 +287,22 @@
 
         const INLAY_FRETS = [5, 7, 12];
 
+        const ORIENTATION_STORAGE_KEY = 'kytarovy-hmatnik-orientation';
+        function loadSavedOrientation() {
+            try {
+                const saved = localStorage.getItem(ORIENTATION_STORAGE_KEY);
+                return saved === 'vertical' || saved === 'horizontal' ? saved : 'horizontal';
+            } catch (e) {
+                return 'horizontal';
+            }
+        }
+
         const state = {
             maxFret: 12,
             colorMode: 'note', // 'note' | 'octave'
             showOctaveIndex: true,
             lightBoard: false,
-            orientation: 'horizontal', // 'horizontal' | 'vertical'
+            orientation: loadSavedOrientation(), // 'horizontal' | 'vertical'
             keySig: 0,
             selectedNote: null, // filtr podle písmene (C, D, E...)
             selectedMidi: null  // konkrétní kliknutá nota
@@ -489,8 +499,8 @@
 
             const keyData = getKeyData();
             const keySymbols = keyData.symbols;
-            const keyOffsetX = keySymbols.length > 0 ? keySymbols.length * 16 + 10 : 0;
-            const startX = 68;
+            const keyOffsetX = keySymbols.length > 0 ? keySymbols.length * 16 + 14 : 0;
+            const startX = 80;
             const effectiveStartX = startX + keyOffsetX;
             const spacingX = 52;
             const effWidth = Math.max(540, effectiveStartX + pitches.length * spacingX + 30);
@@ -503,15 +513,15 @@
                 svg += `<line x1="8" y1="${y}" x2="${effWidth - 10}" y2="${y}" stroke="#443a33" stroke-width="1.4" />`;
             }
 
-            // Houslový klíč + malá osmička 2px pod ním
+            // Houslový klíč + malá osmička pod ním
             svg += `<text x="12" y="${bottomLineY + 5}" font-size="88" font-family="serif" fill="#2c221e">𝄞</text>`;
-            svg += `<text x="41" y="${bottomLineY + 23}" font-size="14" font-style="italic" font-weight="700" font-family="serif" text-anchor="middle" dominant-baseline="text-before-edge" fill="#2c221e">8</text>`;
+            svg += `<text x="43" y="${bottomLineY + 51}" font-size="14" font-style="italic" font-weight="700" font-family="serif" text-anchor="middle" fill="#2c221e">8</text>`;
 
             // Předznamenání
             keySymbols.forEach((sym, i) => {
                 const dia = sym.oct * 7 + DIATONIC_OFFSET[sym.letter];
                 const y = bottomLineY - (dia - refDiatonic) * stepY;
-                const x = 66 + i * 16;
+                const x = 76 + i * 16;
                 if (keyData.type === 'sharp') {
                     // Vektorový křížek s lehce šikmými vodorovnými linkami
                     svg += `<g transform="translate(${x}, ${y})">
@@ -521,7 +531,7 @@
                         <line x1="-6.8" y1="5.9" x2="6.8" y2="3.8" stroke="#2c221e" stroke-width="3.2"/>
                     </g>`;
                 } else {
-                    svg += `<text x="${x}" y="${y + 5.6}" font-size="25" font-weight="700" font-family="serif" text-anchor="middle" fill="#2c221e" transform="translate(${x}, ${y + 5.6}) scale(0.86, 1.46) translate(${-x}, ${-(y + 5.6)})">♭</text>`;
+                    svg += `<text x="${x}" y="${y + 7.2}" font-size="25" font-weight="700" font-family="serif" text-anchor="middle" fill="#2c221e" transform="translate(${x}, ${y + 7.2}) scale(0.86, 1.46) translate(${-x}, ${-(y + 7.2)})">♭</text>`;
                 }
             });
 
@@ -560,19 +570,19 @@
                         <line x1="-6.0" y1="5.3" x2="6.0" y2="3.4" stroke="#2c221e" stroke-width="2.8"/>
                     </g>`;
                 } else if (info.accidental === 'flat') {
-                    svg += `<text x="${x - 18}" y="${y + 5.1}" font-size="23" font-weight="700" font-family="serif" text-anchor="middle" fill="#2c221e" transform="translate(${x - 18}, ${y + 5.1}) scale(0.86, 1.46) translate(${-(x - 18)}, ${-(y + 5.1)})">♭</text>`;
+                    svg += `<text x="${x - 18}" y="${y + 6.7}" font-size="23" font-weight="700" font-family="serif" text-anchor="middle" fill="#2c221e" transform="translate(${x - 18}, ${y + 6.7}) scale(0.86, 1.46) translate(${-(x - 18)}, ${-(y + 6.7)})">♭</text>`;
                 }
 
-                // Nožička (delší, 42px)
+                // Nožička (delší, 52px)
                 const stemUp = info.diatonic < 34; // pod h¹ nahoru
-                const stemX = stemUp ? x + 7.2 : x - 7.2;
-                const stemY2 = stemUp ? y - 42 : y + 42;
+                const stemX = stemUp ? x + 8.9 : x - 8.9;
+                const stemY2 = stemUp ? y - 52 : y + 52;
                 const noteColor = isSelected ? info.bg : '#2c221e';
                 svg += `<line x1="${stemX}" y1="${y}" x2="${stemX}" y2="${stemY2}" stroke="${noteColor}" stroke-width="${isSelected ? 2.6 : 1.9}" />`;
 
                 // Hlavička noty (vyplněná natočená elipsa)
-                const rx = isSelected ? 9.2 : 8.2;
-                const ry = isSelected ? 6.4 : 5.7;
+                const rx = isSelected ? 11.2 : 10.2;
+                const ry = isSelected ? 7.9 : 7.2;
                 svg += `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(-22 ${x} ${y})" fill="${noteColor}" stroke="${isSelected ? '#2c221e' : 'none'}" stroke-width="1.8" />`;
 
                 // Název tónu pod osnovou (větší a čitelný)
@@ -816,6 +826,9 @@
         });
         document.getElementById('toggleOrientationBtn').addEventListener('click', () => {
             state.orientation = state.orientation === 'horizontal' ? 'vertical' : 'horizontal';
+            try {
+                localStorage.setItem(ORIENTATION_STORAGE_KEY, state.orientation);
+            } catch (e) {}
             renderAll();
         });
         document.getElementById('colorModeNote').addEventListener('click', () => {
