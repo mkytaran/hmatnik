@@ -285,7 +285,7 @@
             { num: 6, label: '6. e',  openMidi: 52, thickness: 5.5, wound: true }
         ];
 
-        const INLAY_FRETS = [3, 5, 7, 9, 12];
+        const INLAY_FRETS = [5, 7, 12];
 
         const state = {
             maxFret: 12,
@@ -620,7 +620,11 @@
             html += `<div class="flex items-center text-xs font-bold ${numText} bg-[#faf8f4] border-b border-[#e3dbd0]">`;
             html += `<div style="width:${nutWidth}px" class="py-1.5 text-center shrink-0">0</div>`;
             for (let f = 1; f <= state.maxFret; f++) {
-                html += `<div style="width:${fretWidths[f-1]}px" class="py-1.5 text-center shrink-0">${f}</div>`;
+                const isKeyFret = [5, 7, 12].includes(f);
+                const keyNumCls = isKeyFret
+                    ? 'bg-[#e8dfd1] text-[#2c221e] font-extrabold rounded-t-md'
+                    : '';
+                html += `<div style="width:${fretWidths[f-1]}px" class="py-1.5 text-center shrink-0 ${keyNumCls}">${f}</div>`;
             }
             html += `</div>`;
 
@@ -637,11 +641,15 @@
                     const midi = str.openMidi + f;
                     const info = getNoteInfo(midi);
                     const w = f === 0 ? nutWidth : fretWidths[f - 1];
+                    const isKeyFret = [5, 7, 12].includes(f);
+                    const keyFretBg = isKeyFret
+                        ? (state.lightBoard ? 'bg-black/[0.06]' : 'bg-white/[0.08]')
+                        : '';
                     const cellBorder = f === 0
                         ? (state.lightBoard ? 'nut-cell-light' : 'nut-cell-dark')
                         : 'border-r-[3px] border-r-[#a89886]';
 
-                    html += `<div style="width:${w}px" class="relative h-full shrink-0 flex items-center justify-center cursor-pointer fret-hit-area ${cellBorder}" onclick="handleFretClick(this, ${midi})">`;
+                    html += `<div style="width:${w}px" class="relative h-full shrink-0 flex items-center justify-center cursor-pointer fret-hit-area ${keyFretBg} ${cellBorder}" onclick="handleFretClick(this, ${midi})">`;
 
                     if (info) {
                         const isSelected = state.selectedMidi === midi;
@@ -703,13 +711,20 @@
 
             for (let f = 0; f <= state.maxFret; f++) {
                 const h = f === 0 ? nutHeight : fretHeights[f - 1];
+                const isKeyFret = [5, 7, 12].includes(f);
+                const keyFretBg = isKeyFret
+                    ? (state.lightBoard ? 'bg-black/[0.06]' : 'bg-white/[0.08]')
+                    : '';
                 const rowBorder = f === 0
                     ? (state.lightBoard ? 'nut-row-light' : 'nut-row-dark')
                     : 'border-b-[3px] border-b-[#a89886]';
 
-                html += `<div style="height:${h}px" class="relative grid grid-cols-6 ${rowBorder}">`;
+                html += `<div style="height:${h}px" class="relative grid grid-cols-6 ${keyFretBg} ${rowBorder}">`;
                 if (f > 0) {
-                    html += `<span class="absolute left-1 top-1 text-[10px] font-bold ${state.lightBoard ? 'text-[#4a3728]/70' : 'text-[#f5efe6]/60'} pointer-events-none">${f}</span>`;
+                    const numBadge = isKeyFret
+                        ? 'px-1 rounded bg-[#e8dfd1] text-[#2c221e] font-extrabold shadow-sm'
+                        : (state.lightBoard ? 'text-[#4a3728]/70 font-bold' : 'text-[#f5efe6]/60 font-bold');
+                    html += `<span class="absolute left-1 top-1 text-[10px] ${numBadge} pointer-events-none">${f}</span>`;
                 }
                 stringsReversed.forEach(str => {
                     const midi = str.openMidi + f;
