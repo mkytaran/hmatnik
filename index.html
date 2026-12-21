@@ -443,8 +443,12 @@
         }
 
         function selectMidi(midi) {
-            playGuitarTone(midi);
-            state.selectedMidi = (state.selectedMidi === midi) ? null : midi;
+            if (state.selectedMidi === midi) {
+                state.selectedMidi = null;
+            } else {
+                playGuitarTone(midi);
+                state.selectedMidi = midi;
+            }
             renderAll();
         }
 
@@ -749,11 +753,17 @@
         function handleFretClick(el, midi) {
             el.classList.add('fret-flash');
             setTimeout(() => el.classList.remove('fret-flash'), 160);
-            playGuitarTone(midi);
             const info = getNoteInfo(midi);
             if (info) {
-                state.selectedMidi = (state.selectedMidi === midi) ? null : midi;
+                if (state.selectedMidi === midi) {
+                    state.selectedMidi = null;
+                } else {
+                    playGuitarTone(midi);
+                    state.selectedMidi = midi;
+                }
                 renderAll();
+            } else {
+                playGuitarTone(midi);
             }
         }
 
