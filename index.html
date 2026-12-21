@@ -278,6 +278,79 @@
             selectedMidi: null        // konkrétní zapsaný tón (např. 64 = e¹)
         };
 
+        // --- ZVUKOVÝ ENGINE (KLASICKÁ KYTARA - Karplus-Strong) ---
+        let audioCtx = null;
+
+        function getAudioContext() {
+            if (!audioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    audioCtx = new AudioCtx();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function playGuitarTone(writtenMidi) {
+            const ctx = getAudioContext();
+            if (!ctx) return;
+
+            // Kytara zní o oktávu níže než je její notový zápis
+            const soundingMidi = writtenMidi - 12;
+            const freq = 440 * Math.pow(2, (soundingMidi - 69) / 12);
+
+            const sampleRate = ctx.sampleRate;
+            const duration = 2.6; // délka dozvuku v sekundách
+            const totalSamples = Math.floor(sampleRate * duration);
+            const buffer = ctx.createBuffer(1, totalSamples, sampleRate);
+            const data = buffer.getChannelData(0);
+
+            // Perioda kmitání v počtu vzorků
+            const period = Math.max(2, Math.floor(sampleRate / freq));
+            const delayLine = new Float32Array(period);
+
+            // Počáteční excitace struny (měkčí než trsátko - charakter nylonu)
+            let lastNoise = 0;
+            for (let i = 0; i < period; i++) {
+                const white = Math.random() * 2 - 1;
+                lastNoise = 0.55 * lastNoise + 0.45 * white;
+                delayLine[i] = lastNoise;
+            }
+
+            // Útlum a dolní propust pro teplý zvuk nylonové struny
+            const damping = 0.9965;
+            let idx = 0;
+            for (let i = 0; i < totalSamples; i++) {
+                const current = delayLine[idx];
+                const next = delayLine[(idx + 1) % period];
+                data[i] = current;
+                // Karplus-Strong průměrování s lehkým útlumem
+                delayLine[idx] = ((current + next) * 0.5) * damping;
+                idx = (idx + 1) % period;
+            }
+
+            const source = ctx.createBufferSource();
+            source.buffer = buffer;
+
+            // Jemné tvarování barvy těla klasické kytary
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = Math.min(3600, freq * 7);
+
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.001, ctx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.65, ctx.currentTime + 0.006);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+
+            source.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+            source.start();
+        }
+
         // --- POMOCNÉ FUNKCE ---
         function getNoteInfo(midi) {
             const semitone = ((midi % 12) + 12) % 12;
@@ -457,6 +530,7 @@
             container.querySelectorAll('.staff-note').forEach(el => {
                 el.addEventListener('click', () => {
                     const midi = parseInt(el.dataset.midi, 10);
+                    playGuitarTone(midi);
                     state.selectedNote = null;
                     state.selectedMidi = (state.selectedMidi === midi) ? null : midi;
                     renderAll();
@@ -580,6 +654,7 @@
             container.querySelectorAll('.note-pill').forEach(btn => {
                 btn.addEventListener('click', () => {
                     const midi = parseInt(btn.dataset.midi, 10);
+                    playGuitarTone(midi);
                     state.selectedNote = null;
                     state.selectedMidi = (state.selectedMidi === midi) ? null : midi;
                     renderAll();
@@ -699,6 +774,7 @@
             container.querySelectorAll('.note-pill').forEach(btn => {
                 btn.addEventListener('click', () => {
                     const midi = parseInt(btn.dataset.midi, 10);
+                    playGuitarTone(midi);
                     state.selectedNote = null;
                     state.selectedMidi = (state.selectedMidi === midi) ? null : midi;
                     renderAll();
@@ -830,6 +906,20 @@
                 const idx = pitches.findIndex(p => p.midi === state.selectedMidi);
                 state.selectedMidi = pitches[Math.max(0, idx - 1)].midi;
             }
+            playGuitarTone(state.selectedMidi);
+            renderAll();
+        });
+
+        document.getElementById('nextPitchBtn').addEventListener('click', () => {
+            const pitches = getAvailablePitches();
+            state.selectedNote = null;
+            if (state.selectedMidi === null) {
+                state.selectedMidi = pitches[0].midi;
+            } else {
+                const idx = pitches.findIndex(p => p.midi === state.selectedMidi);
+                state.selectedMidi = pitches[Math.min(pitches.length - 1, idx + 1)].midi;
+            }
+            playGuitarTone(state.selectedMidi);
             renderAll();
         });
 
