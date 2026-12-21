@@ -162,7 +162,26 @@
                             Klikni na notu v osnově a na hmatníku se zvýrazní všechna místa, kde se hraje.
                         </p>
                     </div>
-                    <div class="flex items-center gap-2 no-print shrink-0">
+                    <div class="flex flex-wrap items-center gap-2 no-print shrink-0">
+                        <label for="keySelect" class="sr-only">Předznamenání</label>
+                        <select id="keySelect" class="px-2.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-[#dcd3c6] bg-[#faf8f4] text-[#2c221e] focus:outline-none focus:ring-2 focus:ring-[#2c221e]">
+                            <option value="0">C dur / a moll (0)</option>
+                            <option value="1">G dur / e moll (1♯)</option>
+                            <option value="2">D dur / h moll (2♯)</option>
+                            <option value="3">A dur / fis moll (3♯)</option>
+                            <option value="4">E dur / cis moll (4♯)</option>
+                            <option value="5">H dur / gis moll (5♯)</option>
+                            <option value="6">Fis dur / dis moll (6♯)</option>
+                            <option value="7">Cis dur / ais moll (7♯)</option>
+                            <option value="-1">F dur / d moll (1♭)</option>
+                            <option value="-2">B dur / g moll (2♭)</option>
+                            <option value="-3">Es dur / c moll (3♭)</option>
+                            <option value="-4">As dur / f moll (4♭)</option>
+                            <option value="-5">Des dur / b moll (5♭)</option>
+                            <option value="-6">Ges dur / es moll (6♭)</option>
+                            <option value="-7">Ces dur / as moll (7♭)</option>
+                            <option value="chromatic">Chromatika (všechny půltóny)</option>
+                        </select>
                         <button id="prevPitchBtn" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-[#dcd3c6] bg-[#faf8f4] hover:bg-[#efeae2] transition">
                             ◄ O tón níž
                         </button>
@@ -197,7 +216,7 @@
                 </div>
 
                 <!-- Legenda -->
-                <div id="legendBar" class="pt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#5e5047]"></div>
+                <div id="legendBar" class="pt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:text-sm font-semibold text-[#4a3e37]"></div>
             </section>
         </div>
 
@@ -258,20 +277,41 @@
 
         // Barevné rozlišení oktáv podle NOTOVÉHO ZÁPISU (malá = 3, jednočárkovaná = 4, dvoučárkovaná = 5, tříčárkovaná = 6)
         const OCTAVE_CONFIG = {
-            3: { name: 'malá (e–h)',            bg: '#00897B', border: '#004D40', text: '#FFFFFF' },
-            4: { name: 'jednočárkovaná (c¹–h¹)', bg: '#1E88E5', border: '#0D47A1', text: '#FFFFFF' },
-            5: { name: 'dvoučárkovaná (c²–h²)',  bg: '#FB8C00', border: '#E65100', text: '#FFFFFF' },
-            6: { name: 'tříčárkovaná (c³–e³)',   bg: '#8E24AA', border: '#4A148C', text: '#FFFFFF' }
+            3: { name: 'Malá (e–h)',          bg: '#6D4C41', border: '#3E2723', text: '#FFFFFF' },
+            4: { name: 'Jednočárkovaná (c¹–h¹)', bg: '#1E88E5', border: '#0D47A1', text: '#FFFFFF' },
+            5: { name: 'Dvoučárkovaná (c²–h²)',  bg: '#43A047', border: '#1B5E20', text: '#FFFFFF' },
+            6: { name: 'Tříčárkovaná (c³+)',     bg: '#FB8C00', border: '#E65100', text: '#FFFFFF' }
         };
 
-        // Diatonický index pro vykreslování v notové osnově (e¹ = spodní linka = 30)
+        // Diatonický posun v rámci oktávy pro výpočet polohy noty v osnově
         const DIATONIC_OFFSET = { 'C': 0, 'D': 1, 'E': 2, 'F': 3, 'G': 4, 'A': 5, 'H': 6 };
+
+        // Definice předznamenání (křížky: F, C, G, D, A, E, H; béčka: H, E, A, D, G, C, F)
+        const KEY_SIGNATURES = {
+            '0':  { name: 'C dur / a moll',      accidentals: [],                              symbols: [] },
+            '1':  { name: 'G dur / e moll',      accidentals: ['F'],                           symbols: [{ note: 'F', diatonic: 38, sym: '♯' }] },
+            '2':  { name: 'D dur / h moll',      accidentals: ['F', 'C'],                      symbols: [{ note: 'F', diatonic: 38, sym: '♯' }, { note: 'C', diatonic: 35, sym: '♯' }] },
+            '3':  { name: 'A dur / fis moll',    accidentals: ['F', 'C', 'G'],                 symbols: [{ note: 'F', diatonic: 38, sym: '♯' }, { note: 'C', diatonic: 35, sym: '♯' }, { note: 'G', diatonic: 39, sym: '♯' }] },
+            '4':  { name: 'E dur / cis moll',    accidentals: ['F', 'C', 'G', 'D'],            symbols: [{ note: 'F', diatonic: 38, sym: '♯' }, { note: 'C', diatonic: 35, sym: '♯' }, { note: 'G', diatonic: 39, sym: '♯' }, { note: 'D', diatonic: 36, sym: '♯' }] },
+            '5':  { name: 'H dur / gis moll',    accidentals: ['F', 'C', 'G', 'D', 'A'],       symbols: [{ note: 'F', diatonic: 38, sym: '♯' }, { note: 'C', diatonic: 35, sym: '♯' }, { note: 'G', diatonic: 39, sym: '♯' }, { note: 'D', diatonic: 36, sym: '♯' }, { note: 'A', diatonic: 33, sym: '♯' }] },
+            '6':  { name: 'Fis dur / dis moll',  accidentals: ['F', 'C', 'G', 'D', 'A', 'E'],  symbols: [{ note: 'F', diatonic: 38, sym: '♯' }, { note: 'C', diatonic: 35, sym: '♯' }, { note: 'G', diatonic: 39, sym: '♯' }, { note: 'D', diatonic: 36, sym: '♯' }, { note: 'A', diatonic: 33, sym: '♯' }, { note: 'E', diatonic: 37, sym: '♯' }] },
+            '7':  { name: 'Cis dur / ais moll',  accidentals: ['F', 'C', 'G', 'D', 'A', 'E', 'H'], symbols: [{ note: 'F', diatonic: 38, sym: '♯' }, { note: 'C', diatonic: 35, sym: '♯' }, { note: 'G', diatonic: 39, sym: '♯' }, { note: 'D', diatonic: 36, sym: '♯' }, { note: 'A', diatonic: 33, sym: '♯' }, { note: 'E', diatonic: 37, sym: '♯' }, { note: 'H', diatonic: 34, sym: '♯' }] },
+            '-1': { name: 'F dur / d moll',      accidentals: ['H'],                           symbols: [{ note: 'H', diatonic: 34, sym: '♭' }] },
+            '-2': { name: 'B dur / g moll',      accidentals: ['H', 'E'],                      symbols: [{ note: 'H', diatonic: 34, sym: '♭' }, { note: 'E', diatonic: 37, sym: '♭' }] },
+            '-3': { name: 'Es dur / c moll',     accidentals: ['H', 'E', 'A'],                 symbols: [{ note: 'H', diatonic: 34, sym: '♭' }, { note: 'E', diatonic: 37, sym: '♭' }, { note: 'A', diatonic: 33, sym: '♭' }] },
+            '-4': { name: 'As dur / f moll',     accidentals: ['H', 'E', 'A', 'D'],            symbols: [{ note: 'H', diatonic: 34, sym: '♭' }, { note: 'E', diatonic: 37, sym: '♭' }, { note: 'A', diatonic: 33, sym: '♭' }, { note: 'D', diatonic: 36, sym: '♭' }] },
+            '-5': { name: 'Des dur / b moll',    accidentals: ['H', 'E', 'A', 'D', 'G'],       symbols: [{ note: 'H', diatonic: 34, sym: '♭' }, { note: 'E', diatonic: 37, sym: '♭' }, { note: 'A', diatonic: 33, sym: '♭' }, { note: 'D', diatonic: 36, sym: '♭' }, { note: 'G', diatonic: 32, sym: '♭' }] },
+            '-6': { name: 'Ges dur / es moll',   accidentals: ['H', 'E', 'A', 'D', 'G', 'C'],  symbols: [{ note: 'H', diatonic: 34, sym: '♭' }, { note: 'E', diatonic: 37, sym: '♭' }, { note: 'A', diatonic: 33, sym: '♭' }, { note: 'D', diatonic: 36, sym: '♭' }, { note: 'G', diatonic: 32, sym: '♭' }, { note: 'C', diatonic: 35, sym: '♭' }] },
+            '-7': { name: 'Ces dur / as moll',   accidentals: ['H', 'E', 'A', 'D', 'G', 'C', 'F'], symbols: [{ note: 'H', diatonic: 34, sym: '♭' }, { note: 'E', diatonic: 37, sym: '♭' }, { note: 'A', diatonic: 33, sym: '♭' }, { note: 'D', diatonic: 36, sym: '♭' }, { note: 'G', diatonic: 32, sym: '♭' }, { note: 'C', diatonic: 35, sym: '♭' }, { note: 'F', diatonic: 31, sym: '♭' }] },
+            'chromatic': { name: 'Chromatika (všechny půltóny)', accidentals: [], symbols: [] }
+        };
 
         // --- STAV APLIKACE ---
         let state = {
             colorMode: 'note',        // 'note' | 'octave' | 'bw'
             orientation: 'horizontal', // 'horizontal' | 'vertical'
             maxFret: 12,              // 3 | 5 | 7 | 12
+            keySig: 0,                // -7..7 | 'chromatic' (předznamenání)
             showOctaveIndex: true,
             lightBoard: false,
             selectedNote: null,       // 'C'..'H' (zvýrazní všechny tóny daného jména)
@@ -352,13 +392,85 @@
         }
 
         // --- POMOCNÉ FUNKCE ---
+        function getActiveScaleMap() {
+            const ks = state.keySig;
+            if (ks === 'chromatic') {
+                return {
+                    0:  { base: 'C', alt: 0 },
+                    1:  { base: 'C', alt: 1 },
+                    2:  { base: 'D', alt: 0 },
+                    3:  { base: 'D', alt: 1 },
+                    4:  { base: 'E', alt: 0 },
+                    5:  { base: 'F', alt: 0 },
+                    6:  { base: 'F', alt: 1 },
+                    7:  { base: 'G', alt: 0 },
+                    8:  { base: 'G', alt: 1 },
+                    9:  { base: 'A', alt: 0 },
+                    10: { base: 'H', alt: -1 },
+                    11: { base: 'H', alt: 0 }
+                };
+            }
+            const cfg = KEY_SIGNATURES[String(ks)] || KEY_SIGNATURES['0'];
+            const map = {};
+            const baseSemitones = { 'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'H': 11 };
+
+            NATURAL_NOTES.forEach(base => {
+                let semi = baseSemitones[base];
+                let alt = 0;
+                if (ks > 0 && cfg.accidentals.includes(base)) {
+                    semi = (semi + 1) % 12;
+                    alt = 1;
+                } else if (ks < 0 && cfg.accidentals.includes(base)) {
+                    semi = (semi + 11) % 12;
+                    alt = -1;
+                }
+                map[semi] = { base, alt };
+            });
+            return map;
+        }
+
+        function formatNoteName(base, alt, octave, withIndex) {
+            let name = base;
+            if (alt === 1) {
+                name = base + 'is';
+            } else if (alt === -1) {
+                if (base === 'H') name = 'B';
+                else if (base === 'E') name = 'Es';
+                else if (base === 'A') name = 'As';
+                else name = base + 'es';
+            }
+            if (!withIndex) return name;
+            const low = name.toLowerCase();
+            if (octave <= 3) return low;
+            if (octave === 4) return low + '¹';
+            if (octave === 5) return low + '²';
+            return low + '³';
+        }
+
         function getNoteInfo(midi) {
             const semitone = ((midi % 12) + 12) % 12;
-            const note = SEMITONE_TO_NATURAL[semitone];
-            if (!note) return null; // Přeskočit tóny s křížky/béčky
-            const octave = Math.floor(midi / 12) - 1; // c1 (60) => octave 4
-            const diatonic = octave * 7 + DIATONIC_OFFSET[note];
-            return { midi, note, octave, diatonic, label: formatNoteLabel(note, octave, true) };
+            const scaleMap = getActiveScaleMap();
+            const entry = scaleMap[semitone];
+            if (!entry) return null; // Tón nepatří do zvolené tóniny
+            const { base, alt } = entry;
+            // Korigovat oktávu pro případ posunutí přes C (např. Cis/Ces)
+            let octave = Math.floor(midi / 12) - 1;
+            if (base === 'C' && semitone === 11) octave += 1;
+            if (base === 'H' && semitone === 0) octave -= 1;
+            const diatonic = octave * 7 + DIATONIC_OFFSET[base];
+            return {
+                midi,
+                note: base,
+                alt,
+                octave,
+                diatonic,
+                shortLabel: formatNoteName(base, alt, octave, false),
+                label: formatNoteName(base, alt, octave, true)
+            };
+        }
+
+        function formatNoteLabel(note, octave, withIndex) {
+            return formatNoteName(note, 0, octave, withIndex);
         }
 
         function formatNoteLabel(note, octave, withIndex) {
@@ -453,16 +565,21 @@
             const startX = 68;
             const spacingX = pitches.length > 16 ? 38 : (pitches.length > 12 ? 44 : 52);
             const width = Math.max(540, startX + pitches.length * spacingX + 30);
-            const height = 225;
+            const height = 240;
 
             let svg = `<svg viewBox="0 0 ${width} ${height}" width="100%" class="block select-none" style="max-width:${width}px;">`;
+            const keySymbols = (KEY_SIGNATURES[String(state.keySig)] || KEY_SIGNATURES[0]).symbols;
+            const keyOffsetX = keySymbols.length > 0 ? keySymbols.length * 16 + 10 : 0;
+            const effectiveStartX = startX + keyOffsetX;
+            const effWidth = Math.max(540, effectiveStartX + pitches.length * spacingX + 30);
+            svg = `<svg viewBox="0 0 ${effWidth} ${height}" width="100%" class="block select-none" style="max-width:${effWidth}px;">`;
 
             // Zvýrazňovací sloupečky pod aktivními notami (vykresleny POD linkami osnovy)
             pitches.forEach((p, idx) => {
                 const isActive = state.selectedMidi === p.midi;
                 const isNoteFiltered = state.selectedMidi === null && state.selectedNote === p.note;
                 if (isActive || isNoteFiltered) {
-                    const x = startX + idx * spacingX + spacingX / 2;
+                    const x = effectiveStartX + idx * spacingX + spacingX / 2;
                     svg += `<rect x="${x - 16}" y="12" width="32" height="${height - 24}" rx="10" fill="${isActive ? '#efe5d6' : '#f5efe6'}" opacity="${isActive ? '0.65' : '0.45'}"/>`;
                 }
             });
@@ -470,15 +587,34 @@
             // 5 linek osnovy (e¹, g¹, h¹, d², f²)
             for (let i = 0; i < 5; i++) {
                 const y = bottomLineY - i * (stepY * 2);
-                svg += `<line x1="12" y1="${y}" x2="${width - 14}" y2="${y}" stroke="#6b5c52" stroke-width="1.3"/>`;
+                svg += `<line x1="12" y1="${y}" x2="${effWidth - 14}" y2="${y}" stroke="#6b5c52" stroke-width="1.3"/>`;
             }
 
-            // Houslový klíč (Unicode)
+            // Houslový klíč (Unicode) s malou osmičkou dole (kytara zní o oktávu níže)
             svg += `<text x="16" y="${bottomLineY - 2}" font-size="68" fill="#2C221E" font-family="serif">𝄞</text>`;
+            svg += `<text x="41" y="${bottomLineY + 23}" text-anchor="middle" dominant-baseline="text-before-edge" font-size="14" font-style="italic" font-weight="800" fill="#2C221E" font-family="serif">8</text>`;
+
+            // Předznamenání (křížky / béčka) – posunuto dostatečně za houslový klíč, vertikálně protažené
+            keySymbols.forEach((ksym, i) => {
+                const kx = 66 + i * 16;
+                const baseY = bottomLineY - (ksym.diatonic - refDiatonic) * stepY;
+                const isSharp = ksym.sym === '♯';
+                if (isSharp) {
+                    svg += `<g transform="translate(${kx}, ${baseY})" stroke="#2C221E" stroke-linecap="round">
+                        <line x1="-2.4" y1="-11.5" x2="-2.4" y2="11.5" stroke-width="1.35"/>
+                        <line x1="2.4" y1="-12.5" x2="2.4" y2="10.5" stroke-width="1.35"/>
+                        <line x1="-5.2" y1="-3.5" x2="5.2" y2="-5.4" stroke-width="2.5"/>
+                        <line x1="-5.2" y1="5.4" x2="5.2" y2="3.5" stroke-width="2.5"/>
+                    </g>`;
+                } else {
+                    const ky = baseY + 6.2;
+                    svg += `<g transform="translate(${kx}, ${ky}) scale(0.86, 1.46)"><text x="0" y="0" text-anchor="middle" font-size="22" font-weight="700" fill="#2C221E" stroke="#2C221E" stroke-width="0.25" font-family="serif">♭</text></g>`;
+                }
+            });
 
             // Jednotlivé noty
             pitches.forEach((p, idx) => {
-                const x = startX + idx * spacingX + spacingX / 2;
+                const x = effectiveStartX + idx * spacingX + spacingX / 2;
                 const y = bottomLineY - (p.diatonic - refDiatonic) * stepY;
 
                 const isActive = state.selectedMidi === p.midi;
@@ -502,23 +638,47 @@
                     svg += `<line x1="${x - 13}" y1="${ly}" x2="${x + 13}" y2="${ly}" stroke="#5c4f46" stroke-width="1.4"/>`;
                 }
 
-                // Nožička noty (směr podle výšky vzhledem k prostřední lince h¹ = 34)
-                const stemUp = p.diatonic < 34;
-                const stemX = stemUp ? x + 6.5 : x - 6.5;
-                const stemY2 = stemUp ? y - 34 : y + 34;
-                const stemColor = isActive ? colors.border : (isNoteFiltered ? colors.border : '#2C221E');
-                svg += `<line x1="${stemX}" y1="${y}" x2="${stemX}" y2="${stemY2}" stroke="${stemColor}" stroke-width="${isActive ? '2.2' : '1.5'}"/>`;
+                // Posuvka (křížek / béčko) přímo před notou
+                if (p.alt !== 0) {
+                    const isSharp = p.alt === 1;
+                    const accX = x - (isActive ? 16 : 14.5);
+                    const accColor = isActive ? colors.border : (isNoteFiltered ? colors.border : '#2C221E');
+                    if (isSharp) {
+                        svg += `<g transform="translate(${accX}, ${y})" stroke="${accColor}" stroke-linecap="round">
+                            <line x1="-2.2" y1="-10.5" x2="-2.2" y2="10.5" stroke-width="1.25"/>
+                            <line x1="2.2" y1="-11.5" x2="2.2" y2="9.5" stroke-width="1.25"/>
+                            <line x1="-4.8" y1="-3.1" x2="4.8" y2="-4.8" stroke-width="2.3"/>
+                            <line x1="-4.8" y1="4.8" x2="4.8" y2="3.1" stroke-width="2.3"/>
+                        </g>`;
+                    } else {
+                        const accY = y + 5.6;
+                        svg += `<g transform="translate(${accX}, ${accY}) scale(0.86, 1.46)"><text x="0" y="0" text-anchor="middle" font-size="20" font-weight="700" fill="${accColor}" stroke="${accColor}" stroke-width="0.25" font-family="serif">♭</text></g>`;
+                    }
+                }
 
-                // Hlavička noty (vyplněná)
+                // Hlavička noty (vyplněná klasická elipsa)
                 const fill = isActive ? colors.bg : (isNoteFiltered ? colors.bg : '#2C221E');
                 const stroke = isActive ? colors.border : (isNoteFiltered ? colors.border : '#2C221E');
-                const rx = isActive ? 8.8 : 7;
-                const ry = isActive ? 6.2 : 5;
-                svg += `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(-18 ${x} ${y})" fill="${fill}" stroke="${stroke}" stroke-width="${isActive ? '2.2' : '1.4'}"/>`;
+                const rx = isActive ? 9.2 : 8.2;
+                const ry = isActive ? 6.4 : 5.7;
 
-                // Popisek tónu pod osnovou
-                const labelY = height - 16;
-                svg += `<text x="${x}" y="${labelY}" text-anchor="middle" font-size="${isActive ? '12.5' : '11'}" font-weight="${isActive || isNoteFiltered ? '800' : '600'}" fill="${isActive ? '#2C221E' : '#6b5c52'}">${p.label}</text>`;
+                // Nožička noty (o ~20 % delší, přesně napojená na okraj natočené hlavičky)
+                const stemUp = p.diatonic < 34;
+                const stemOffsetX = isActive ? 8.1 : 7.2;
+                const stemX = stemUp ? x + stemOffsetX : x - stemOffsetX;
+                const stemY1 = stemUp ? y - 1.2 : y + 1.2;
+                const stemY2 = stemUp ? y - 42 : y + 42;
+                const stemColor = isActive ? colors.border : (isNoteFiltered ? colors.border : '#2C221E');
+                svg += `<line x1="${stemX}" y1="${stemY1}" x2="${stemX}" y2="${stemY2}" stroke="${stemColor}" stroke-width="${isActive ? '2.2' : '1.6'}" stroke-linecap="round"/>`;
+
+                svg += `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(-22 ${x} ${y})" fill="${fill}" stroke="${stroke}" stroke-width="${isActive ? '2' : '0.8'}"/>`;
+
+                // Popisek tónu pod osnovou (výrazně větší písmo s kontrastním štítkem)
+                const labelY = height - 12;
+                if (isActive || isNoteFiltered) {
+                    svg += `<rect x="${x - 22}" y="${labelY - 22}" width="44" height="28" rx="8" fill="${isActive ? '#2C221E' : '#efe5d6'}"/>`;
+                }
+                svg += `<text x="${x}" y="${labelY}" text-anchor="middle" font-size="${isActive ? '22' : '20'}" font-weight="${isActive || isNoteFiltered ? '800' : '700'}" fill="${isActive ? '#FFFFFF' : '#2C221E'}" font-family="system-ui, -apple-system, sans-serif">${p.label}</text>`;
 
                 svg += `</g>`;
             });
@@ -611,7 +771,7 @@
                     const info = getNoteInfo(midi);
                     const isNut = f === 0;
 
-                    html += `<div style="width:${fretWidths[f]}px; ${isNut ? 'background:#e8dfd1; border-right:6px solid #f7f3ec; box-shadow:inset -2px 0 4px rgba(0,0,0,0.12);' : `border-right:2px solid ${fretWireColor};`}" class="shrink-0 h-full relative flex items-center justify-center">`;
+                    html += `<div data-cell-midi="${midi}" style="width:${fretWidths[f]}px; ${isNut ? 'background:#e8dfd1; border-right:6px solid #f7f3ec; box-shadow:inset -2px 0 4px rgba(0,0,0,0.12);' : `border-right:2px solid ${fretWireColor};`}" class="fret-cell shrink-0 h-full relative flex items-center justify-center cursor-pointer">`;
 
                     // Orientační tečky (pouze 5., 7. a 12. pražec)
                     if (sIdx === 2 && SINGLE_DOT_FRETS.includes(f)) {
@@ -629,8 +789,8 @@
                         const hasAnyFilter = state.selectedMidi !== null || state.selectedNote !== null;
                         const isDimmed = hasAnyFilter && !isExactMatch && !isNoteMatch;
 
-                        const label = state.showOctaveIndex ? info.label : info.note;
-                        const pillClasses = `note-pill relative z-10 w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs cursor-pointer border-2 shadow-sm select-none ${isDimmed ? 'dimmed' : ''} ${isExactMatch ? 'active-ring' : ''}`;
+                        const label = state.showOctaveIndex ? info.label : info.shortLabel;
+                        const pillClasses = `note-pill relative z-10 w-8 h-8 rounded-full flex items-center justify-center font-bold text-[11px] cursor-pointer border-2 shadow-sm select-none ${isDimmed ? 'dimmed' : ''} ${isExactMatch ? 'active-ring' : ''}`;
 
                         html += `
                             <button type="button"
@@ -652,12 +812,23 @@
 
             // Kliknutí na tón na hmatníku → vybere tón v notové osnově
             container.querySelectorAll('.note-pill').forEach(btn => {
-                btn.addEventListener('click', () => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
                     const midi = parseInt(btn.dataset.midi, 10);
                     playGuitarTone(midi);
                     state.selectedNote = null;
                     state.selectedMidi = (state.selectedMidi === midi) ? null : midi;
                     renderAll();
+                });
+            });
+
+            // Kliknutí na prázdné políčko mezi tóny → přehraje správný kytarový půltón
+            container.querySelectorAll('.fret-cell').forEach(cell => {
+                cell.addEventListener('click', () => {
+                    const midi = parseInt(cell.dataset.cellMidi, 10);
+                    playGuitarTone(midi);
+                    cell.style.backgroundColor = 'rgba(255,255,255,0.18)';
+                    setTimeout(() => { cell.style.backgroundColor = ''; }, 180);
                 });
             });
         }
@@ -737,7 +908,7 @@
                     const midi = s.openMidi + f;
                     const info = getNoteInfo(midi);
 
-                    html += `<div class="relative flex items-center justify-center">`;
+                    html += `<div data-cell-midi="${midi}" class="fret-cell relative flex items-center justify-center h-full cursor-pointer">`;
 
                     // Přirozený tón (tlačítko)
                     if (info) {
@@ -747,8 +918,8 @@
                         const hasAnyFilter = state.selectedMidi !== null || state.selectedNote !== null;
                         const isDimmed = hasAnyFilter && !isExactMatch && !isNoteMatch;
 
-                        const label = state.showOctaveIndex ? info.label : info.note;
-                        const pillClasses = `note-pill relative z-10 w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs cursor-pointer border-2 shadow-sm select-none ${isDimmed ? 'dimmed' : ''} ${isExactMatch ? 'active-ring' : ''}`;
+                        const label = state.showOctaveIndex ? info.label : info.shortLabel;
+                        const pillClasses = `note-pill relative z-10 w-8 h-8 rounded-full flex items-center justify-center font-bold text-[11px] cursor-pointer border-2 shadow-sm select-none ${isDimmed ? 'dimmed' : ''} ${isExactMatch ? 'active-ring' : ''}`;
 
                         html += `
                             <button type="button"
@@ -772,12 +943,23 @@
 
             // Kliknutí na tón na svislém hmatníku → vybere tón v notové osnově
             container.querySelectorAll('.note-pill').forEach(btn => {
-                btn.addEventListener('click', () => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
                     const midi = parseInt(btn.dataset.midi, 10);
                     playGuitarTone(midi);
                     state.selectedNote = null;
                     state.selectedMidi = (state.selectedMidi === midi) ? null : midi;
                     renderAll();
+                });
+            });
+
+            // Kliknutí na prázdné políčko mezi tóny → přehraje správný kytarový půltón
+            container.querySelectorAll('.fret-cell').forEach(cell => {
+                cell.addEventListener('click', () => {
+                    const midi = parseInt(cell.dataset.cellMidi, 10);
+                    playGuitarTone(midi);
+                    cell.style.backgroundColor = 'rgba(255,255,255,0.18)';
+                    setTimeout(() => { cell.style.backgroundColor = ''; }, 180);
                 });
             });
         }
@@ -788,19 +970,19 @@
             if (!legend) return;
 
             if (state.colorMode === 'octave') {
-                legend.innerHTML = `<span class="font-semibold text-[#2c221e]">Oktávy (podle zápisu):</span>` +
+                legend.innerHTML = `<span class="font-bold text-[#2c221e]">Oktávy (podle zápisu):</span>` +
                     Object.values(OCTAVE_CONFIG).map(o => `
                         <span class="inline-flex items-center gap-1.5">
-                            <span class="w-3 h-3 rounded-full border" style="background:${o.bg}; border-color:${o.border};"></span>
+                            <span class="w-4 h-4 rounded-full border" style="background:${o.bg}; border-color:${o.border};"></span>
                             ${o.name}
                         </span>
                     `).join('');
             } else if (state.colorMode === 'bw') {
-                legend.innerHTML = `<span>Černobílý režim (vhodný pro úsporný tisk). Oktávy jsou uvedeny podle kytarového notového zápisu.</span>`;
+                legend.innerHTML = `<span class="text-xs sm:text-sm font-medium text-[#5e5047]">Černobílý režim (vhodný pro úsporný tisk). Oktávy jsou uvedeny podle kytarového notového zápisu.</span>`;
             } else {
                 legend.innerHTML = NATURAL_NOTES.map(n => `
                         <span class="inline-flex items-center gap-1.5">
-                            <span class="w-3 h-3 rounded-full border" style="background:${NOTE_COLORS[n].bg}; border-color:${NOTE_COLORS[n].border};"></span>
+                            <span class="w-4 h-4 rounded-full border shadow-sm" style="background:${NOTE_COLORS[n].bg}; border-color:${NOTE_COLORS[n].border};"></span>
                             ${n}
                         </span>
                     `).join('');
@@ -891,7 +1073,9 @@
             renderFretboard();
         });
 
-        document.getElementById('clearSelectionBtn').addEventListener('click', () => {
+        document.getElementById('keySelect').addEventListener('change', (e) => {
+            const val = e.target.value;
+            state.keySig = val === 'chromatic' ? 'chromatic' : parseInt(val, 10);
             state.selectedNote = null;
             state.selectedMidi = null;
             renderAll();
