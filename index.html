@@ -13,22 +13,18 @@
     <link rel="apple-touch-icon" href="./icon.svg">
     <title>Hmatník klasické kytary – České názvy tónů</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #f8f6f2;
-            color: #2c221e;
-            -webkit-tap-highlight-color: transparent;
-        }
-
         /* Plynulé posouvání na mobilu */
         .fretboard-scroll {
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-            scroll-snap-type: x proximity;
+        // Vizuální styl struny (světlejší vinutá stříbrná basová vs. matnější průsvitný nylonový monofilament)
+        function getStringStyle(s, isVertical) {
+            const angle = isVertical ? '0deg' : '90deg';
+            if (s.wound) {
+                return `background: repeating-linear-gradient(${angle}, #f4f6f8 0px, #c6ccd2 1.5px, #ffffff 2.5px, #a3aab2 3.5px); box-shadow: 0 1px 2px rgba(0,0,0,0.38);`;
+            }
+            // Matnější průsvitný nylonový monofilament
+            const gradAngle = isVertical ? '90deg' : '180deg';
+            return `background: linear-gradient(${gradAngle}, rgba(235,238,242,0.22) 0%, rgba(240,242,245,0.58) 48%, rgba(210,215,222,0.28) 100%); box-shadow: 0 0.5px 1px rgba(0,0,0,0.22);`;
         }
 
         /* Přilepený levý sloupec se jmény strun */
@@ -232,13 +228,24 @@
         // Prázdné struny klasické kytary podle NOTOVÉHO ZÁPISU v houslovém klíči
         // midi je použito pouze jako lineární výška tónu (zapsané c1 = 60)
         const STRINGS = [
-            { num: 1, label: 'e²', openMidi: 76, thickness: 1.5 }, // 1. struna (nejtenčí)
-            { num: 2, label: 'h¹', openMidi: 71, thickness: 2.0 },
-            { num: 3, label: 'g¹', openMidi: 67, thickness: 2.5 },
-            { num: 4, label: 'd¹', openMidi: 62, thickness: 3.1 },
-            { num: 5, label: 'a',  openMidi: 57, thickness: 3.7 },
-            { num: 6, label: 'e',  openMidi: 52, thickness: 4.4 }  // 6. struna (nejtlustší)
+            { num: 1, label: 'e²', openMidi: 76, thickness: 1.9, wound: false }, // 1. struna (nejtenčí nylon)
+            { num: 2, label: 'h¹', openMidi: 71, thickness: 2.6, wound: false },
+            { num: 3, label: 'g¹', openMidi: 67, thickness: 3.2, wound: false },
+            { num: 4, label: 'd¹', openMidi: 62, thickness: 4.0, wound: true },  // 4. struna (vinutá)
+            { num: 5, label: 'a',  openMidi: 57, thickness: 4.8, wound: true },  // 5. struna (vinutá)
+            { num: 6, label: 'e',  openMidi: 52, thickness: 5.8, wound: true }   // 6. struna (nejtlustší vinutá)
         ];
+
+        // Vizuální styl struny (vinutá stříbrná basová se šikmým vinutím vs. průsvitný nylonový monofilament)
+        function getStringStyle(s, isVertical) {
+            const angle = isVertical ? '-25deg' : '-115deg';
+            if (s.wound) {
+                return `background: repeating-linear-gradient(${angle}, #ffffff 0px, #ffffff 1.1px, #9aa4b2 1.8px, #d7dee6 2.8px, #8591a0 3.6px); box-shadow: 0 1px 2px rgba(0,0,0,0.42);`;
+            }
+            // Matnější průsvitný nylonový monofilament
+            const gradAngle = isVertical ? '90deg' : '180deg';
+            return `background: linear-gradient(${gradAngle}, rgba(235,238,242,0.22) 0%, rgba(240,242,245,0.58) 48%, rgba(210,215,222,0.28) 100%); box-shadow: 0 0.5px 1px rgba(0,0,0,0.22);`;
+        }
 
         // Zvýrazněné polohy (bez 3. a 9. pražce)
         const SINGLE_DOT_FRETS = [5, 7];
@@ -497,7 +504,9 @@
             // Šířky políček
             const fretWidths = [56]; // 0. pražec (prázdná struna)
             for (let f = 1; f <= state.maxFret; f++) {
-                fretWidths.push(Math.max(54, 72 - f * 1.4));
+                // Realistický poměr vzdálenosti pražců podle pravidla menzury (12. pražec = polovina 1. pražce)
+                const rawWidth = Math.round(92 * Math.pow(2, -(f - 1) / 12));
+                fretWidths.push(Math.max(44, rawWidth));
             }
             const totalCols = state.maxFret + 1;
 
@@ -513,20 +522,20 @@
             html += `</div>`;
 
             // Hlavní plocha hmatníku se strunami
-            html += `<div class="relative" style="background-color:${boardBg};">`;
+            html += `<div class="relative border-y-4 border-[#2c221e]" style="background-color:${boardBg};">`;
 
             STRINGS.forEach((s, sIdx) => {
                 html += `<div class="flex items-center relative h-12 sm:h-11">`;
 
                 // Levý přilepený sloupec s názvem struny
                 html += `
-                    <div class="sticky-col w-16 shrink-0 h-full flex items-center justify-center bg-[#faf8f4] border-r-4 border-[#2c221e] text-xs sm:text-sm font-bold text-[#2c221e]">
-                        <span class="text-[11px] text-[#8a7a6e] mr-1">${s.num}.</span>${s.label}
+                    <div class="sticky-col w-16 shrink-0 h-full flex items-center justify-center bg-[#faf8f4] border-r-4 border-[#2c221e] text-sm font-extrabold text-[#2c221e]">
+                        <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#2c221e] text-white text-[10px] mr-1">${s.num}</span>${s.label}
                     </div>
                 `;
 
-                // Vodorovná linka struny (začíná až za nultým pražcem)
-                html += `<div class="absolute right-0 pointer-events-none z-[5]" style="left:${64 + fretWidths[0]}px; top:50%; transform:translateY(-50%); height:${s.thickness}px; background-color:${stringColor}; opacity:0.95;"></div>`;
+                // Vodorovná linka struny (začíná až za nultým pražcem, vždy nad pražci)
+                html += `<div class="absolute right-0 pointer-events-none z-[5]" style="left:${64 + fretWidths[0]}px; top:50%; transform:translateY(-50%); height:${s.thickness}px; ${getStringStyle(s, false)}"></div>`;
 
                 // Jednotlivé pražce
                 for (let f = 0; f < totalCols; f++) {
@@ -534,7 +543,7 @@
                     const info = getNoteInfo(midi);
                     const isNut = f === 0;
 
-                    html += `<div style="width:${fretWidths[f]}px; ${isNut ? 'background:rgba(255,255,255,0.08); border-right:4px solid #e8dfd1;' : `border-right:2px solid ${fretWireColor};`}" class="shrink-0 h-full relative flex items-center justify-center">`;
+                    html += `<div style="width:${fretWidths[f]}px; ${isNut ? 'background:#e8dfd1; border-right:6px solid #f7f3ec; box-shadow:inset -2px 0 4px rgba(0,0,0,0.12);' : `border-right:2px solid ${fretWireColor};`}" class="shrink-0 h-full relative flex items-center justify-center">`;
 
                     // Orientační tečky (pouze 5., 7. a 12. pražec)
                     if (sIdx === 2 && SINGLE_DOT_FRETS.includes(f)) {
@@ -598,34 +607,53 @@
             // Struny zleva doprava: 6. (nejtlustší e) -> 1. (nejtenčí e²)
             const verticalStrings = [...STRINGS].reverse();
 
-            let html = `<div class="w-full max-w-[340px] mx-auto">`;
+            let html = `<div class="w-full mx-auto">`;
 
             // Horní hlavička se jmény strun
             html += `<div class="flex items-center bg-[#f6f2eb] border-b border-[#dfd6c9] sticky top-0 z-20">`;
-            html += `<div class="w-11 shrink-0 text-center py-2 text-[11px] font-bold text-[#6b5c52] border-r border-[#dfd6c9]">Pr.</div>`;
+            html += `<div class="w-9 shrink-0 text-center py-2 text-[11px] font-bold text-[#6b5c52] border-r border-[#dfd6c9]">Pr.</div>`;
             html += `<div class="flex-1 grid grid-cols-6">`;
             verticalStrings.forEach(s => {
-                html += `<div class="text-center py-2 text-xs font-bold text-[#2c221e]">
-                    <span class="text-[10px] text-[#8a7a6e] block leading-none">${s.num}.</span>${s.label}
+                html += `<div class="text-center py-1.5 text-sm font-extrabold text-[#2c221e]">
+                    <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#2c221e] text-white text-[10px] leading-none mx-auto mb-0.5">${s.num}</span>
+                    <span class="block leading-tight">${s.label}</span>
                 </div>`;
             });
             html += `</div></div>`;
 
             // Plocha hmatníku (řádky = pražce)
-            html += `<div class="relative" style="background-color:${boardBg};">`;
+            html += `<div class="relative flex" style="background-color:${boardBg};">`;
 
+            // Realistické výšky pražců podle pravidla menzury (12. pražec = polovina 1. pražce)
+            const fretHeights = [48]; // 0. pražec (prázdná struna)
+            for (let f = 1; f <= state.maxFret; f++) {
+                const rawHeight = Math.round(78 * Math.pow(2, -(f - 1) / 12));
+                fretHeights.push(Math.max(40, rawHeight));
+            }
+
+            // Levý sloupec s čísly pražců
+            html += `<div class="w-9 shrink-0 bg-[#faf8f4] border-r-2 border-[#dfd6c9]">`;
             for (let f = 0; f <= state.maxFret; f++) {
                 const isNut = f === 0;
                 const isMarked = SINGLE_DOT_FRETS.includes(f) || DOUBLE_DOT_FRETS.includes(f);
-                const rowHeight = isNut ? 'h-12' : 'h-14 sm:h-12';
+                html += `<div style="height:${fretHeights[f]}px;" class="flex items-center justify-center text-xs border-b ${isNut ? 'border-b-4 border-[#e8dfd1]' : 'border-b-2 border-[#dfd6c9]'} ${isMarked ? 'font-extrabold text-[#2c221e]' : 'font-medium text-[#7b6c61]'}">${f === 0 ? '0' : f}</div>`;
+            }
+            html += `</div>`;
 
-                html += `<div class="flex items-stretch relative ${rowHeight}" style="${isNut ? 'background:rgba(255,255,255,0.08); border-bottom:4px solid #e8dfd1;' : `border-bottom:2px solid ${fretWireColor};`}">`;
+            // Vlastní dřevo hmatníku s výrazným okrajem a minimálním odstupem krajních strun
+            html += `<div class="flex-1 relative border-x-[4px] border-[#2c221e]">`;
 
-                // Levý sloupec s číslem pražce
-                html += `<div class="w-11 shrink-0 flex items-center justify-center bg-[#faf8f4] border-r-2 border-[#dfd6c9] text-xs ${isMarked ? 'font-extrabold text-[#2c221e]' : 'font-medium text-[#7b6c61]'}">${f === 0 ? '0' : f}</div>`;
+            // Průběžné svislé struny (vykresleny VŽDY NAD pražci, začínají až pod nultým pražcem)
+            html += `<div class="absolute inset-x-0 bottom-0 grid grid-cols-6 pointer-events-none z-[5]" style="top:48px;">`;
+            verticalStrings.forEach(s => {
+                html += `<div class="relative h-full"><div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2" style="width:${s.thickness}px; ${getStringStyle(s, true)}"></div></div>`;
+            });
+            html += `</div>`;
 
-                // 6 strun v daném pražci
-                html += `<div class="flex-1 grid grid-cols-6 relative">`;
+            for (let f = 0; f <= state.maxFret; f++) {
+                const isNut = f === 0;
+
+                html += `<div class="relative grid grid-cols-6 items-center" style="height:${fretHeights[f]}px; ${isNut ? 'background:#e8dfd1; border-bottom:6px solid #f7f3ec; box-shadow:inset 0 -2px 4px rgba(0,0,0,0.12);' : `border-bottom:2px solid ${fretWireColor};`}">`;
 
                 // Orientační tečky uprostřed pražce (pouze 5., 7. a 12. pražec)
                 if (SINGLE_DOT_FRETS.includes(f)) {
@@ -641,11 +669,6 @@
                     const info = getNoteInfo(midi);
 
                     html += `<div class="relative flex items-center justify-center">`;
-
-                    // Svislá linka struny (začíná až pod nultým pražcem)
-                    if (!isNut) {
-                        html += `<div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 pointer-events-none z-[5]" style="width:${s.thickness}px; background-color:${stringColor}; opacity:0.95;"></div>`;
-                    }
 
                     // Přirozený tón (tlačítko)
                     if (info) {
@@ -672,10 +695,10 @@
                     html += `</div>`;
                 });
 
-                html += `</div></div>`;
+                html += `</div>`;
             }
 
-            html += `</div></div>`;
+            html += `</div></div></div>`;
             container.innerHTML = html;
 
             // Kliknutí na tón na svislém hmatníku → vybere tón v notové osnově
@@ -753,12 +776,12 @@
                 grid.className = 'grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-start';
                 staffSec.className = 'sticky top-1 z-30 lg:static lg:col-span-7 xl:col-span-8 bg-white/95 backdrop-blur-sm rounded-2xl shadow-md lg:shadow-sm border border-[#e6dfd5] p-2.5 sm:p-5 space-y-1.5 sm:space-y-2 lg:sticky lg:top-4';
                 fretSec.className = 'lg:col-span-5 xl:col-span-4 bg-white rounded-2xl shadow-sm border border-[#e6dfd5] p-2.5 sm:p-5 space-y-2';
-                fretWrap.className = 'fretboard-scroll rounded-xl border border-[#dfd6c9] max-w-[344px] mx-auto';
+                fretWrap.className = 'fretboard-scroll rounded-xl border border-[#dfd6c9] max-w-[320px] mx-auto overflow-hidden';
             } else {
                 grid.className = 'space-y-4';
                 staffSec.className = 'bg-white rounded-2xl shadow-sm border border-[#e6dfd5] p-3 sm:p-5 space-y-2';
                 fretSec.className = 'bg-white rounded-2xl shadow-sm border border-[#e6dfd5] p-3 sm:p-5 space-y-2';
-                fretWrap.className = 'fretboard-scroll rounded-xl border border-[#dfd6c9] pb-2';
+                fretWrap.className = 'fretboard-scroll rounded-xl border border-[#dfd6c9] overflow-hidden';
             }
         }
 
