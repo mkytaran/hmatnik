@@ -379,7 +379,7 @@
             if (!isInKey) return null;
 
             const fullName = keyData.names[pc];
-            const baseLetter = fullName.charAt(0);
+            const baseLetter = fullName === 'B' ? 'H' : fullName.charAt(0);
             let octave = Math.floor(midi / 12) - 1;
 
             // Korekce oktávy pro enharmonické His (pc 0) a Ces (pc 11)
