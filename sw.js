@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kytarovy-hmatnik-v13';
+const CACHE_NAME = 'kytarovy-hmatnik-v14';
 const CACHE_PREFIX = 'kytarovy-hmatnik-';
 const ASSETS = [
   './',

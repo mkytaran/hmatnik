@@ -488,7 +488,10 @@
                 const targetLeft = target.offsetLeft - 16;
                 wrapper.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
             } else {
-                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                const wrapper = document.getElementById('fretboardWrapper');
+                if (!wrapper) return;
+                const targetTop = target.offsetTop - 24;
+                wrapper.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
             }
         }
 
@@ -806,7 +809,7 @@
         function renderVerticalFretboard() {
             const container = document.getElementById('fretboardContainer');
             const wrapper = document.getElementById('fretboardWrapper');
-            wrapper.className = 'w-full max-w-[360px] bg-white border border-[#e3dbd0] rounded-2xl shadow-sm overflow-hidden';
+            wrapper.className = 'w-full max-w-[360px] max-h-[60vh] overflow-y-auto fretboard-scroll bg-white border border-[#e3dbd0] rounded-2xl shadow-sm';
 
             const fretHeights = getFretSizes(state.maxFret, true);
             const nutHeight = 52;
