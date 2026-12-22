@@ -480,19 +480,21 @@
 
         function scrollToSelectedPosition() {
             const target = document.querySelector(`[data-pos-fret="${state.selectedPosition}"]`);
-            if (!target) return;
+            const wrapper = document.getElementById('fretboardWrapper');
+            if (!target || !wrapper) return;
 
-            if (state.orientation === 'horizontal') {
-                const wrapper = document.getElementById('fretboardWrapper');
-                if (!wrapper) return;
-                const targetLeft = target.offsetLeft - 16;
-                wrapper.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
-            } else {
-                const wrapper = document.getElementById('fretboardWrapper');
-                if (!wrapper) return;
-                const targetTop = target.offsetTop - 24;
-                wrapper.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
-            }
+            requestAnimationFrame(() => {
+                const wrapperRect = wrapper.getBoundingClientRect();
+                const targetRect = target.getBoundingClientRect();
+
+                if (state.orientation === 'horizontal') {
+                    const targetLeft = wrapper.scrollLeft + (targetRect.left - wrapperRect.left) - 16;
+                    wrapper.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+                } else {
+                    const targetTop = wrapper.scrollTop + (targetRect.top - wrapperRect.top) - 36;
+                    wrapper.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+                }
+            });
         }
 
         function isFretInSelectedPosition(fret) {
