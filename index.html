@@ -146,6 +146,7 @@
                         <option value="5">0–5. pražec</option>
                         <option value="7">0–7. pražec</option>
                         <option value="12" selected>0–12. pražec</option>
+                        <option value="19">0–19. pražec (celý hmatník)</option>
                     </select>
                 </div>
 
@@ -288,6 +289,11 @@
 
         const INLAY_FRETS = [5, 7, 12];
 
+        const ROMAN_NUMERALS = [
+            '', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X',
+            'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX'
+        ];
+
         const ORIENTATION_STORAGE_KEY = 'kytarovy-hmatnik-orientation';
         function loadSavedOrientation() {
             try {
@@ -306,7 +312,8 @@
             orientation: loadSavedOrientation(), // 'horizontal' | 'vertical'
             keySig: 0,
             selectedNote: null, // filtr podle písmene (C, D, E...)
-            selectedMidi: null  // konkrétní kliknutá nota
+            selectedMidi: null, // konkrétní kliknutá nota
+            selectedPosition: null // vybraná poloha (1..19 -> pražce pos..pos+3)
         };
 
         // --- WEB AUDIO API: KLASICKÁ KYTARA (KARPLUS-STRONG) ---
@@ -463,27 +470,95 @@
             renderAll();
         }
 
-        // --- VYKRESLENÍ FILTRU TÓNŮ V NASTAVENÍ ---
+        function togglePosition(pos) {
+            state.selectedPosition = state.selectedPosition === pos ? null : pos;
+            renderAll();
+            if (state.selectedPosition !== null) {
+                scrollToSelectedPosition();
+            }
+        }
+
+        function scrollToSelectedPosition() {
+            const target = document.querySelector(`[data-pos-fret="${state.selectedPosition}"]`);
+            if (!target) return;
+
+            if (state.orientation === 'horizontal') {
+                const wrapper = document.getElementById('fretboardWrapper');
+                if (!wrapper) return;
+                const targetLeft = target.offsetLeft - 16;
+                wrapper.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+            } else {
+                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        function isFretInSelectedPosition(fret) {
+            if (state.selectedPosition === null) return true;
+            return fret >= state.selectedPosition && fret <= state.selectedPosition + 3;
+        }
+
+        function getClosestPositionFretForMidi(midi) {
+            if (state.selectedPosition === null || midi === null) return null;
+            const posStart = state.selectedPosition;
+            const posEnd = Math.min(state.maxFret, state.selectedPosition + 3);
+            const candidates = [];
+            GUITAR_STRINGS.forEach(s => {
+                const fret = midi - s.openMidi;
+                if (fret >= 0 && fret <= state.maxFret) {
+                    candidates.push({ stringNum: s.num, fret });
+                }
+            });
+            if (candidates.length === 0) return null;
+            // Je-li tón už v poloze, není třeba hledat náhradní
+            if (candidates.some(c => c.fret >= posStart && c.fret <= posEnd)) return null;
+
+            candidates.sort((a, b) => {
+                const distA = a.fret < posStart ? posStart - a.fret : a.fret - posEnd;
+                const distB = b.fret < posStart ? posStart - b.fret : b.fret - posEnd;
+                return distA - distB;
+            });
+            return candidates[0];
+        }
+
+        // --- FILTR ZVÝRAZNĚNÍ TÓNU V NASTAVENÍ ---
         function renderNoteFilterBar() {
             const bar = document.getElementById('noteFilterBar');
+            if (!bar) return;
             bar.innerHTML = '';
-            const letters = ['C', 'D', 'E', 'F', 'G', 'A', 'H'];
-            letters.forEach(letter => {
+
+            ['C', 'D', 'E', 'F', 'G', 'A', 'H'].forEach(letter => {
+                const isActive = state.selectedNote === letter;
                 const btn = document.createElement('button');
-                const active = state.selectedNote === letter;
+                btn.type = 'button';
                 btn.textContent = letter;
-                btn.className = `w-8 h-8 rounded-full text-xs font-bold border transition ${
-                    active ? 'ring-2 ring-offset-1 ring-[#2c221e] scale-110' : 'opacity-80 hover:opacity-100'
+                btn.className = `px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                    isActive
+                        ? 'ring-2 ring-offset-1 ring-[#2c221e] shadow-sm'
+                        : 'bg-[#faf8f4] text-[#2c221e] border-[#dcd3c6] hover:bg-[#f2ede5]'
                 }`;
-                btn.style.backgroundColor = NOTE_COLORS[letter];
-                btn.style.color = NOTE_TEXT_COLORS[letter];
-                btn.style.borderColor = 'rgba(0,0,0,0.15)';
+                if (isActive) {
+                    btn.style.backgroundColor = NOTE_COLORS[letter];
+                    btn.style.color = NOTE_TEXT_COLORS[letter];
+                    btn.style.borderColor = NOTE_COLORS[letter];
+                }
                 btn.addEventListener('click', () => {
-                    state.selectedNote = active ? null : letter;
+                    state.selectedNote = state.selectedNote === letter ? null : letter;
                     renderAll();
                 });
                 bar.appendChild(btn);
             });
+
+            if (state.selectedNote !== null) {
+                const resetBtn = document.createElement('button');
+                resetBtn.type = 'button';
+                resetBtn.textContent = 'Vše';
+                resetBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#dcd3c6] bg-white hover:bg-[#f2ede5] text-[#6b5d52] transition cursor-pointer';
+                resetBtn.addEventListener('click', () => {
+                    state.selectedNote = null;
+                    renderAll();
+                });
+                bar.appendChild(resetBtn);
+            }
         }
 
         // --- VYKRESLENÍ NOTOVÉ OSNOVY (SVG, JEDEN ŘÁDEK) ---
@@ -643,14 +718,38 @@
             }
             html += `</div>`;
 
+            // Římské číslice poloh (klikatelné)
+            html += `<div class="flex items-center text-[11px] font-bold bg-[#f5efe6] border-b border-[#e3dbd0]">`;
+            html += `<div style="width:${nutWidth}px" class="py-1 text-center shrink-0 text-[#8c7b6b]" title="Zrušit výběr polohy">${state.selectedPosition !== null ? `<button onclick="togglePosition(${state.selectedPosition})" class="px-1.5 py-0.5 rounded bg-white/80 hover:bg-white border border-[#d6c9b8] text-[10px] text-[#2c221e]">✕</button>` : 'pol.'}</div>`;
+            for (let f = 1; f <= state.maxFret; f++) {
+                const isPosActive = state.selectedPosition === f;
+                const isInPosRange = state.selectedPosition !== null && f >= state.selectedPosition && f <= state.selectedPosition + 3;
+                const posCls = isPosActive
+                    ? 'bg-[#2c221e] text-white'
+                    : isInPosRange
+                        ? 'bg-[#d9cbb8] text-[#2c221e]'
+                        : 'text-[#6b5d52] hover:bg-[#e8dfd1]';
+                html += `<button data-pos-fret="${f}" style="width:${fretWidths[f-1]}px" onclick="togglePosition(${f})" class="py-1 text-center shrink-0 transition cursor-pointer ${posCls}" title="${f}. poloha (${f}–${Math.min(19, f + 3)}. pražec)">${ROMAN_NUMERALS[f]}</button>`;
+            }
+            html += `</div>`;
+
             // Samotný hmatník
             html += `<div class="relative ${boardBg} py-2">`;
+
+            const closestPosMatch = getClosestPositionFretForMidi(state.selectedMidi);
 
             GUITAR_STRINGS.forEach((str, sIdx) => {
                 html += `<div class="relative flex items-center h-11">`;
                 // Struna
                 const stringClass = str.wound ? 'string-wound-h' : 'string-nylon-h';
                 html += `<div class="absolute left-0 right-0 ${stringClass} pointer-events-none z-10" style="height:${str.thickness}px;"></div>`;
+
+                // Pokud je vybraný tón hratelný na této prázdné struně (0), zobraz malý štítek "0" i bez posunu na nultý pražec
+                const isOpenMatch = state.selectedMidi !== null && state.selectedMidi === str.openMidi;
+                if (isOpenMatch && state.selectedPosition !== null && state.selectedPosition > 1) {
+                    const leftOffset = nutWidth + fretWidths.slice(0, state.selectedPosition - 1).reduce((a, b) => a + b, 0) + 4;
+                    html += `<button onclick="handleFretClick(this, ${str.openMidi})" title="Hratelné na prázdné struně (0)" class="absolute z-30 w-5 h-5 rounded-full bg-white text-[#2c221e] border-2 border-[#2c221e] shadow-md flex items-center justify-center text-[10px] font-extrabold cursor-pointer" style="left:${leftOffset}px;">0</button>`;
+                }
 
                 for (let f = 0; f <= state.maxFret; f++) {
                     const midi = str.openMidi + f;
@@ -668,8 +767,18 @@
 
                     if (info) {
                         const isSelected = state.selectedMidi === midi;
-                        const isFiltered = (state.selectedNote && info.baseLetter !== state.selectedNote) || (state.selectedMidi !== null && !isSelected);
-                        html += `<div class="relative z-20 w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shadow-md transition-transform hover:scale-110 ${isSelected ? 'note-selected' : ''} ${isFiltered ? (state.selectedNote && info.baseLetter !== state.selectedNote ? 'opacity-20' : 'opacity-35') : ''}" style="background:${info.bg};color:${info.fg}">
+                        const isClosestFallback = closestPosMatch && closestPosMatch.stringNum === str.num && closestPosMatch.fret === f;
+                        const outOfPosition = !isFretInSelectedPosition(f) && !isClosestFallback;
+                        const outOfNoteFilter = state.selectedNote && info.baseLetter !== state.selectedNote;
+                        const outOfMidiFilter = state.selectedMidi !== null && !isSelected;
+                        const dimCls = outOfPosition
+                            ? 'opacity-15'
+                            : outOfNoteFilter
+                                ? 'opacity-20'
+                                : outOfMidiFilter
+                                    ? 'opacity-35'
+                                    : '';
+                        html += `<div class="relative z-20 w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shadow-md transition-transform hover:scale-110 ${isSelected ? 'note-selected' : ''} ${dimCls}" style="background:${info.bg};color:${info.fg}">
                             ${state.showOctaveIndex ? info.formatted : info.fullName.toLowerCase()}
                         </div>`;
                     }
@@ -697,24 +806,52 @@
         function renderVerticalFretboard() {
             const container = document.getElementById('fretboardContainer');
             const wrapper = document.getElementById('fretboardWrapper');
-            wrapper.className = 'w-full max-w-[320px] bg-white border border-[#e3dbd0] rounded-2xl shadow-sm overflow-hidden';
+            wrapper.className = 'w-full max-w-[360px] bg-white border border-[#e3dbd0] rounded-2xl shadow-sm overflow-hidden';
 
             const fretHeights = getFretSizes(state.maxFret, true);
             const nutHeight = 52;
             const boardBg = state.lightBoard ? 'bg-[#dcc3a1]' : 'bg-[#4a3728]';
             const stringsReversed = [...GUITAR_STRINGS].reverse(); // 6. vlevo -> 1. vpravo
 
-            let html = `<div class="w-full select-none">`;
+            let html = `<div class="w-full select-none flex flex-col">`;
 
-            // Hlavička se strunami
-            html += `<div class="grid grid-cols-6 bg-[#faf8f4] border-b border-[#e3dbd0] text-[11px] font-bold text-[#6b5d52]">`;
+            // Hlavička se strunami (levý sloupec pro římské číslice + 6 strun)
+            html += `<div class="flex items-stretch bg-[#faf8f4] border-b border-[#e3dbd0]">`;
+            html += `<div class="w-9 shrink-0 flex items-center justify-center text-[10px] font-bold text-[#8c7b6b] border-r border-[#e3dbd0]">${state.selectedPosition !== null ? `<button onclick="togglePosition(${state.selectedPosition})" class="px-1.5 py-0.5 rounded bg-white hover:bg-[#f2ede5] border border-[#d6c9b8] text-[10px] text-[#2c221e]" title="Zrušit výběr polohy">✕</button>` : 'pol.'}</div>`;
+            html += `<div class="flex-1 grid grid-cols-6 text-[10px] sm:text-[11px] font-bold text-[#6b5d52]">`;
             stringsReversed.forEach(s => {
-                html += `<div class="py-1.5 text-center">${s.label}</div>`;
+                const isOpenMatch = state.selectedMidi !== null && state.selectedMidi === s.openMidi;
+                const badge = isOpenMatch && state.selectedPosition !== null
+                    ? `<span class="ml-0.5 inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[#2c221e] text-white text-[9px] font-extrabold">0</span>`
+                    : '';
+                html += `<div class="py-1.5 text-center truncate flex items-center justify-center">${s.label}${badge}</div>`;
             });
+            html += `</div></div>`;
+
+            // Tělo hmatníku: vlevo sloupec římských číslic, vpravo hmatník
+            html += `<div class="flex items-stretch">`;
+
+            // Levý sloupec římských číslic poloh (klikatelné)
+            html += `<div class="w-9 shrink-0 bg-[#f5efe6] border-r border-[#e3dbd0] flex flex-col">`;
+            for (let f = 0; f <= state.maxFret; f++) {
+                const h = f === 0 ? nutHeight : fretHeights[f - 1];
+                if (f === 0) {
+                    html += `<div style="height:${h}px" class="flex items-center justify-center text-[10px] font-bold text-[#8c7b6b] border-b-[6px] border-b-transparent">0</div>`;
+                } else {
+                    const isPosActive = state.selectedPosition === f;
+                    const isInPosRange = state.selectedPosition !== null && f >= state.selectedPosition && f <= state.selectedPosition + 3;
+                    const posCls = isPosActive
+                        ? 'bg-[#2c221e] text-white'
+                        : isInPosRange
+                            ? 'bg-[#d9cbb8] text-[#2c221e]'
+                            : 'text-[#6b5d52] hover:bg-[#e8dfd1]';
+                    html += `<button data-pos-fret="${f}" style="height:${h}px" onclick="togglePosition(${f})" class="flex items-center justify-center text-[11px] font-bold transition cursor-pointer border-b-[3px] border-b-[#e3dbd0] ${posCls}" title="${f}. poloha (${f}–${Math.min(19, f + 3)}. pražec)">${ROMAN_NUMERALS[f]}</button>`;
+                }
+            }
             html += `</div>`;
 
-            // Hmatník
-            html += `<div class="relative ${boardBg}">`;
+            // Samotný hmatník
+            html += `<div class="relative flex-1 min-w-0 ${boardBg}">`;
 
             // Svislé struny přes celou výšku
             html += `<div class="absolute inset-0 grid grid-cols-6 pointer-events-none z-10">`;
@@ -723,6 +860,8 @@
                 html += `<div class="flex justify-center h-full"><div class="${sc} h-full" style="width:${s.thickness}px;"></div></div>`;
             });
             html += `</div>`;
+
+            const closestPosMatch = getClosestPositionFretForMidi(state.selectedMidi);
 
             for (let f = 0; f <= state.maxFret; f++) {
                 const h = f === 0 ? nutHeight : fretHeights[f - 1];
@@ -745,10 +884,24 @@
                     const midi = str.openMidi + f;
                     const info = getNoteInfo(midi);
                     html += `<div class="relative h-full flex items-center justify-center cursor-pointer fret-hit-area" onclick="handleFretClick(this, ${midi})">`;
+                    const isOpenMatch = state.selectedMidi !== null && state.selectedMidi === str.openMidi;
+                    if (isOpenMatch && state.selectedPosition !== null && state.selectedPosition > 1 && f === state.selectedPosition) {
+                        html += `<button onclick="event.stopPropagation(); handleFretClick(this, ${str.openMidi})" title="Hratelné na prázdné struně (0)" class="absolute top-0.5 left-1/2 -translate-x-1/2 z-30 w-5 h-5 rounded-full bg-white text-[#2c221e] border-2 border-[#2c221e] shadow-md flex items-center justify-center text-[10px] font-extrabold cursor-pointer">0</button>`;
+                    }
                     if (info) {
                         const isSelected = state.selectedMidi === midi;
-                        const isFiltered = (state.selectedNote && info.baseLetter !== state.selectedNote) || (state.selectedMidi !== null && !isSelected);
-                        html += `<div class="relative z-20 w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shadow-md transition-transform hover:scale-110 ${isSelected ? 'note-selected' : ''} ${isFiltered ? (state.selectedNote && info.baseLetter !== state.selectedNote ? 'opacity-20' : 'opacity-35') : ''}" style="background:${info.bg};color:${info.fg}">
+                        const isClosestFallback = closestPosMatch && closestPosMatch.stringNum === str.num && closestPosMatch.fret === f;
+                        const outOfPosition = !isFretInSelectedPosition(f) && !isClosestFallback;
+                        const outOfNoteFilter = state.selectedNote && info.baseLetter !== state.selectedNote;
+                        const outOfMidiFilter = state.selectedMidi !== null && !isSelected;
+                        const dimCls = outOfPosition
+                            ? 'opacity-15'
+                            : outOfNoteFilter
+                                ? 'opacity-20'
+                                : outOfMidiFilter
+                                    ? 'opacity-35'
+                                    : '';
+                        html += `<div class="relative z-20 w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shadow-md transition-transform hover:scale-110 ${isSelected ? 'note-selected' : ''} ${dimCls}" style="background:${info.bg};color:${info.fg}">
                             ${state.showOctaveIndex ? info.formatted : info.fullName.toLowerCase()}
                         </div>`;
                     }
@@ -757,7 +910,7 @@
                 html += `</div>`;
             }
 
-            html += `</div></div>`;
+            html += `</div></div></div>`;
             container.innerHTML = html;
         }
 
@@ -842,6 +995,9 @@
         });
         document.getElementById('fretRangeSelect').addEventListener('change', (e) => {
             state.maxFret = parseInt(e.target.value, 10);
+            if (state.selectedPosition !== null && state.selectedPosition > state.maxFret) {
+                state.selectedPosition = null;
+            }
             renderAll();
         });
         document.getElementById('showOctaveIndex').addEventListener('change', (e) => {
@@ -862,6 +1018,7 @@
         document.getElementById('clearSelectionBtn').addEventListener('click', () => {
             state.selectedMidi = null;
             state.selectedNote = null;
+            state.selectedPosition = null;
             renderAll();
         });
 
